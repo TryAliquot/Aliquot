@@ -1,0 +1,43 @@
+import { createRoot } from "react-dom/client";
+import { Landing } from "./Marketing";
+import { Reading } from "./Reading";
+import { Dashboard } from "./Dashboard";
+import { isAddress, isTag } from "./model";
+import "./site.css";
+import "./workspace.css";
+const path = location.pathname.replace(/\/$/, "") || "/";
+const recipient = path.startsWith("/w/") ? path.slice(3) : path.slice(1);
+const page =
+  path === "/" ? (
+    <Landing />
+  ) : path === "/dashboard" ? (
+    <Dashboard />
+  ) : path === "/case-study" || path === "/guide" ? (
+    <Reading guide={path === "/guide"} />
+  ) : isTag(recipient) || isAddress(recipient) ? (
+    <Dashboard initial={recipient} />
+  ) : (
+    <main className="frame section">
+      <h1>Page unavailable</h1>
+      <a className="inkBtn" href="/">
+        Back to Aliquot
+      </a>
+    </main>
+  );
+if (import.meta.env.DEV) document.title = "LIVE preview";
+else
+  document.title =
+    path === "/dashboard"
+      ? "Settlement workspace · Aliquot"
+      : path === "/case-study"
+        ? "A $1,000 invoice · Aliquot"
+        : path === "/guide"
+          ? "Protocol guide · Aliquot"
+          : "Aliquot · Receive-mix payments";
+createRoot(document.getElementById("root")!).render(page);
+if (location.hash && path !== "/dashboard")
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() =>
+      document.getElementById(location.hash.slice(1))?.scrollIntoView(),
+    ),
+  );

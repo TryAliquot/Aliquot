@@ -1,0 +1,4 @@
+title = "Aliquot secret scanning rules"
+
+[extend]
+useDefault = true

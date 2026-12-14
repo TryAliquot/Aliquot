@@ -1,0 +1,701 @@
+.processSection {
+  background: #fff;
+  padding-top: 100px;
+  padding-bottom: 120px;
+}
+.processSection > h2 {
+  max-width: 690px;
+  margin-top: 16px;
+}
+.processGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 66px calc(0px - var(--gutter)) 0;
+  border-block: 1px solid var(--line);
+}
+.processGrid article {
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  min-width: 0;
+}
+.processGrid article + article {
+  border-left: 1px solid var(--line);
+}
+.processStage {
+  width: 100%;
+  aspect-ratio: 1.35;
+  min-height: 240px;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.processCaption h3 {
+  font-size: 16px;
+  letter-spacing: -0.018em;
+  margin: 0 0 6px;
+  line-height: 1.38;
+}
+.processCaption p {
+  font-size: 15px;
+  line-height: 1.48;
+  color: #625e59;
+}
+.mixOrbit {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  display: grid;
+  place-items: center;
+}
+.dottedOrbit {
+  position: absolute;
+  inset: 21.5px;
+  border: 1px dashed #bcc3bf;
+  border-radius: 50%;
+}
+.orbitTrack,
+.orbitArm {
+  position: absolute;
+  inset: 0;
+}
+.orbitTrack {
+  animation: studioOrbit 38s linear infinite;
+}
+.orbitArm {
+  transform: rotate(var(--angle));
+  pointer-events: none;
+}
+.orbitUpright {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 21.5px);
+  transform: rotate(calc(-1 * var(--angle)));
+}
+.orbitUpright button {
+  pointer-events: auto;
+  width: 43px;
+  height: 43px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(145deg, white 44%, #f7f7f5);
+  color: var(--tone);
+  box-shadow:
+    0 3px 8px #17141015,
+    inset 0 1px 1px white;
+  border: 1px solid #f4f4f1;
+  animation: studioOrbit 38s linear infinite reverse;
+}
+.mixOrbit:is(:hover, :focus-within) :is(.orbitTrack, .orbitUpright button) {
+  animation-play-state: paused;
+}
+.processSection {
+  --process-tile: linear-gradient(
+    150deg,
+    var(--liquid-lavender),
+    #edfff6 57%,
+    var(--liquid-aqua)
+  );
+}
+.orbitHub {
+  width: 40px;
+  height: 40px;
+  border: 1px solid #d6d2cd;
+  border-radius: 6px;
+  background: var(--process-tile);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 4px #221e1814;
+}
+.orbitHub img {
+  width: 25px;
+  height: 25px;
+  mix-blend-mode: multiply;
+}
+.orbitHint {
+  position: absolute;
+  top: calc(50% + 26px);
+  padding: 5px 9px;
+  font: 10px var(--mono);
+  background: #fff;
+  box-shadow: 0 2px 10px #15131016;
+  border-radius: 4px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.paymentComposer,
+.legReceipt {
+  width: min(340px, 100%);
+  border: 1px solid #e2e1df;
+  box-shadow:
+    inset 0 0 0 1px white,
+    0 14px 22px -10px #1d18121a,
+    0 2px 4px #18151208;
+  background: linear-gradient(172deg, #fbfbfc 20%, #f1f1f1);
+  border-radius: 13px;
+}
+.paymentComposer {
+  padding: 16px;
+}
+.typedLine {
+  font-size: 15px;
+  min-height: 22px;
+}
+.typedLine span {
+  display: inline-block;
+  white-space: nowrap;
+  clip-path: inset(0);
+  animation: typePayment 7.2s steps(27, end) infinite;
+}
+.pinLine {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #777674;
+  font-size: 11px;
+  margin-top: 3px;
+}
+.pinLine code {
+  font: 10px var(--mono);
+  margin-left: 3px;
+}
+.composerTools {
+  margin-top: 21px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.composerTools label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #625d57;
+}
+.composerTools select {
+  appearance: none;
+  cursor: pointer;
+  border: 0;
+  background: none;
+  color: #322f2a;
+  font-size: 13px;
+  padding: 5px 0;
+}
+.composerTools button {
+  color: white;
+  height: 31px;
+  width: 31px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(#989a9d, #40464a 70%, #273138);
+  box-shadow:
+    inset 0 1px 1px #fffa,
+    0 1px 2px #0002;
+}
+.legReceipt {
+  width: min(255px, 100%);
+  overflow: hidden;
+  font-size: 12px;
+}
+.legReceiptHead {
+  padding: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #deddda;
+}
+.legReceiptHead strong {
+  font-weight: 500;
+}
+.legReceiptRows {
+  padding: 8px 10px 5px;
+  display: grid;
+  gap: 4px;
+}
+.arrivalRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 27px;
+  padding: 5px 7px;
+  background: #fff;
+  border-radius: 4px;
+  font: 10px var(--mono);
+  animation: legArrive 0.45s both;
+  animation-delay: calc(var(--row) * 0.12s);
+}
+.arrivalRow b {
+  margin-left: auto;
+  font-weight: 400;
+}
+.arrivalRow svg:last-child {
+  color: #40836c;
+}
+.deliveryNote {
+  font-size: 10px;
+  padding: 5px 11px 10px;
+  line-height: 1.35;
+  color: #615d56;
+}
+@keyframes studioOrbit {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes typePayment {
+  0%,
+  9% {
+    clip-path: inset(0 100% 0 0);
+  }
+  55%,
+  95% {
+    clip-path: inset(0);
+  }
+  100% {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes legArrive {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+[data-playing="false"]
+  :is(
+    .orbitTrack,
+    .orbitUpright button,
+    .typedLine span,
+    .arrivalRow,
+    .routingPulse,
+    .splitFill,
+    .cellRibs
+  ) {
+  animation-play-state: paused;
+}
+.splitFilm {
+  --period: 7.6s;
+  border: 1px solid #d8d6d2;
+  border-radius: 13px;
+  background: #f8f8f6;
+  overflow: hidden;
+  color: #24211e;
+  box-shadow: 0 8px 22px -12px #28201826;
+}
+.splitFilm figcaption,
+.splitFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px clamp(15px, 3vw, 36px);
+  background: linear-gradient(#fff, #fafaf9);
+  font: 11px var(--mono);
+  border-bottom: 1px solid #e4e1dd;
+}
+.splitFilm figcaption > span {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.splitFilm figcaption > div,
+.feeSwitch,
+.splitFoot > span,
+.splitSource {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.feeSwitch {
+  color: #69655f;
+}
+.feeSwitch i {
+  width: 6px;
+  height: 6px;
+  background: #95918b;
+  border-radius: 50%;
+}
+.splitFilm figcaption button {
+  border: 1px solid #d9d6d1;
+  border-radius: 5px;
+  width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  background: white;
+}
+.splitCanvas {
+  padding: 30px clamp(14px, 4vw, 60px) 24px;
+  background:
+    radial-gradient(ellipse at 50% 28%, #fff 0, transparent 55%),
+    radial-gradient(#c9c6bf8f 0.7px, transparent 0.85px) 0 0 / 13px 13px;
+}
+.splitSource {
+  width: max-content;
+  margin: auto;
+  position: relative;
+  z-index: 1;
+  padding: 10px 15px;
+  border-radius: 10px;
+  border: 1px solid #dbd8d2;
+  background: linear-gradient(160deg, #fff, #f4f3f1);
+  box-shadow:
+    0 7px 15px -9px #1d171e66,
+    inset 0 1px #fff;
+}
+.sourceIcon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(145deg, #788582, #282c2a);
+  box-shadow: inset 0 1px 1px #fffa;
+}
+.splitSource small,
+.splitRouteName {
+  display: block;
+  font-size: 11px;
+  color: #716e67;
+}
+.splitSource b {
+  font-size: 24px;
+  letter-spacing: -0.045em;
+  font-weight: 500;
+}
+.splitSource b span {
+  font: 11px var(--mono);
+  color: #69645c;
+}
+.splitRoutes {
+  height: 115px;
+  width: 100%;
+  display: block;
+}
+.routingBand {
+  stroke: #dedbd5;
+  opacity: 0.57;
+}
+.routingSpine {
+  stroke: #a6a096;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.routingPulse {
+  stroke: url(#routeFill);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 10 112;
+  vector-effect: non-scaling-stroke;
+  animation: routePulse var(--period) linear infinite;
+  animation-delay: calc(var(--lane) * 0.16s);
+}
+.splitRail,
+.splitKey {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 2fr);
+  gap: 3px;
+}
+.splitRail {
+  padding: 3px;
+  border: 1px solid #c9c6c0;
+  border-radius: 7px;
+  background: #d8d5d0;
+  box-shadow:
+    inset 0 1px 3px #45413a28,
+    0 3px 4px #17130b0a;
+}
+.splitCell {
+  --tint: #62f8af25;
+  position: relative;
+  min-height: 43px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #eae8e4;
+}
+.splitCell1 {
+  --tint: #36f8d525;
+}
+.splitCell2 {
+  --tint: #cd9df725;
+}
+.splitFill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--tint), var(--tint)), var(--liquid-surface);
+  transform-origin: left;
+  animation: fillPortion var(--period) ease-in-out infinite;
+  animation-delay: calc(var(--lane) * 0.16s);
+}
+.cellRibs {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+      90deg,
+      transparent 0,
+      transparent calc(100% - 1px),
+      #fff6 calc(100% - 1px),
+      #fff6 100%
+    )
+    0 0 / 12px 100%;
+  box-shadow:
+    inset 0 1px 1px #fffc,
+    inset 0 -1px 2px #16120c24;
+  pointer-events: none;
+}
+.splitKey > div {
+  margin-top: 10px;
+  min-width: 0;
+  padding: 7px 9px;
+  border-left: 1px solid #cbc7bf;
+}
+.splitName {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.splitName > span {
+  font: 12px var(--mono);
+}
+.splitName small {
+  font: 10px var(--mono);
+  color: #605b55;
+}
+.splitKey strong {
+  display: block;
+  font-size: clamp(24px, 3vw, 38px);
+  font-weight: 400;
+  letter-spacing: -0.055em;
+  margin: 5px 0;
+}
+.splitFoot {
+  border: 0;
+  border-top: 1px solid #e0ddd7;
+  color: #68645d;
+}
+.splitFoot b {
+  font-weight: 500;
+  color: #23201d;
+}
+@keyframes routePulse {
+  0%,
+  12% {
+    stroke-dashoffset: 16;
+    opacity: 0;
+  }
+  16% {
+    opacity: 1;
+  }
+  46% {
+    stroke-dashoffset: -101;
+    opacity: 1;
+  }
+  52%,
+  100% {
+    stroke-dashoffset: -104;
+    opacity: 0;
+  }
+}
+@keyframes fillPortion {
+  0%,
+  14% {
+    transform: scaleX(0.015);
+    opacity: 0.28;
+  }
+  46%,
+  82% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  96%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.22;
+  }
+}
+@media (min-width: 810px) and (max-width: 1199px) {
+  .processGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .processGrid article:nth-child(3) {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+@media (max-width: 809px) {
+  .processSection {
+    padding-block: 70px;
+  }
+  .processGrid {
+    grid-template-columns: 1fr;
+    margin-top: 54px;
+  }
+  .processGrid article {
+    padding: 24px 28px;
+    gap: 24px;
+  }
+  .processGrid article + article {
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  .processStage {
+    aspect-ratio: 1.36;
+    min-height: 240px;
+  }
+  .splitFilm figcaption,
+  .splitFoot {
+    font-size: 10px;
+  }
+  .splitCanvas {
+    padding-inline: 12px;
+  }
+  .splitRoutes {
+    height: 82px;
+  }
+  .splitKey > div {
+    padding-inline: 5px;
+  }
+  .splitRouteName {
+    font-size: 10px;
+  }
+  .splitCell {
+    min-height: 34px;
+  }
+  .splitFoot {
+    flex-wrap: wrap;
+  }
+  .splitKey strong {
+    font-size: 24px;
+  }
+  .splitName {
+    gap: 3px;
+  }
+  .splitFilm figcaption > div {
+    gap: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .processSection *,
+  .splitFilm * {
+    animation: none !important;
+  }
+  .splitFill {
+    transform: none;
+    opacity: 1;
+  }
+  .routingPulse {
+    opacity: 0;
+  }
+  .splitFilm figcaption button {
+    display: none;
+  }
+}
+.processSection .composerTools button {
+  width: 34px;
+  height: 34px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid #d6d2cd;
+  border-radius: 7px;
+  background: var(--process-tile);
+  color: white;
+  box-shadow:
+    inset 0 1px 0 #ffffff59,
+    inset 0 -1px 1px #fff9,
+    0 2px 4px #1714102b;
+  cursor: pointer;
+  transition:
+    transform 0.16s,
+    box-shadow 0.16s;
+}
+.processSection .composerTools button svg {
+  color: #1f1f1f;
+  filter: none;
+  stroke-width: 2.25;
+}
+.processSection .composerTools button:hover {
+  box-shadow:
+    inset 0 1px 0 #ffffff80,
+    0 3px 7px #17141038;
+  transform: translateY(-1px);
+}
+.processSection .composerTools button:active {
+  transform: translateY(1px);
+}
+.processSection .composerTools button:focus-visible {
+  outline: 2px solid #38332f;
+  outline-offset: 3px;
+}
+.processSection .orbitUpright button,
+.processSection .arrivalRow > svg {
+  color: #4a4641;
+}
+.processSection .arrivalRow > svg:last-child {
+  color: #655f57;
+}
+.splitRoutes {
+  height: 88px;
+  overflow: visible;
+  fill: none;
+}
+.splitTrunk,
+.splitBus,
+.splitDrop,
+.splitSignal {
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.splitTrunk {
+  stroke: #918b81;
+  stroke-width: 2;
+}
+.splitBus {
+  stroke: #a59f95;
+  stroke-width: 1.5;
+}
+.splitDrop {
+  stroke: #b9b4ac;
+}
+.splitPort {
+  fill: #746e65;
+}
+.splitSignal {
+  stroke: #337b70;
+  stroke-width: 1.6;
+  stroke-dasharray: 4 112;
+  animation: routePulse var(--period) ease-in-out infinite;
+}
+.splitFilm[data-playing="false"] .splitSignal {
+  animation-play-state: paused;
+}
+@media (max-width: 809px) {
+  .splitRoutes {
+    height: 66px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splitSignal {
+    display: none;
+  }
+}
+.processStage:has(.mixOrbit) {
+  overflow: clip;
+}
+@media (max-width: 480px) {
+  .splitName {
+    display: grid;
+    gap: 2px;
+  }
+  .splitKey > div {
+    padding-inline: 4px;
+  }
+}
