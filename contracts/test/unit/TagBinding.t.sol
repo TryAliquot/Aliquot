@@ -234,6 +234,17 @@ contract TagBindingTest is BaseTest {
         assertEq(d, dest);
     }
 
+    /// @dev Regression: an EIP-7702 delegated EOA tag owner binds with its own ECDSA signature.
+    function test_bindBySig_eip7702DelegatedOwner() public {
+        vm.etch(owner, abi.encodePacked(hex"ef0100", address(0xdead)));
+        bytes32 node = keccak256("delegated");
+        nativeReg.set(uint256(node), owner, uint64(block.timestamp + 10 days));
+        uint256 deadline = block.timestamp + 1 hours;
+        binding.bindBySig(ELY, node, dest, 0, deadline, _sigBind(ELY, node, dest, 0, deadline, ownerKey));
+        (address d,) = binding.resolveDestination(ELY, node);
+        assertEq(d, dest);
+    }
+
     function test_unbind_byBinder_andByNewOwner() public {
         bytes32 node = _bindNative("bona", owner, dest);
         vm.prank(alice);

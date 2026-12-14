@@ -22,8 +22,14 @@ chain. See [`../deployments/README.md`](../deployments/README.md).
   Approvals are exact and reset in the same call.
 - **Governance cannot block exits.** There is no pause; the conversions switch only forces pass-through, so payments
   still settle. Every add or raise waits 48 h and every proposal expires after 7 days.
+- **Signatures: ECDSA first, then ERC-1271.** `SigLib` accepts a key's own signature even when the address has
+  code, so EIP-7702 delegated EOAs can sign; a contract wallet is still checked only by ERC-1271, because no ECDSA
+  signature recovers to an address without a key. (OpenZeppelin's `SignatureChecker` alone rejected delegated EOAs;
+  found by the backend's anvil end-to-end test, regression tests in `MixRegistry.t.sol` and `TagBinding.t.sol`.)
 - **Under-funded gas cannot force the ladder.** The router reverts `NotEnoughGas` before any venue call that could
-  not receive its full budget.
+  not receive its full budget. Wallets must send the gas limit the backend returns with each transaction, not an
+  `eth_estimateGas` result: because legs run behind `gasleft()` checks and try/catch, a binary-search estimate can
+  land on a limit where the payment reverts.
 
 The full list, with the test that checks each one, is in [`INVARIANTS.md`](INVARIANTS.md).
 
@@ -37,14 +43,14 @@ forge coverage --no-match-coverage "(test|script)/" --ir-minimum
 FOUNDRY_PROFILE=deep forge test --match-path "test/invariant/*"                    # 1,000 x 500
 ```
 
-Results at the commit that added this file (forge 1.8.3, solc 0.8.26):
+Results at v0.1.0 (forge 1.8.3, solc 0.8.26):
 
 | Check | Result |
 |---|---|
-| Tests | 139 passed, 0 failed (fork suite skipped without `ELY_RPC_URL`) |
+| Tests | 152 passed, 0 failed, with `ELY_RPC_URL` set (145 + 1 skipped suite without it) |
 | Fork tests | 7 passed at block 13,389,453: HYPE $66.95, kHYPE $68.74, KNTQ $0.241 reference prices on the live pools |
 | Invariants | 6 invariants, 256 runs × 128 depth = 32,768 calls, 0 reverts |
-| Line coverage | 98.9 % (905/915); branches 86.3 % |
+| Line coverage | 98.7 % (906/918) of `src/`; branches 86.4 % |
 | Slither 0.11.3 | 0 untriaged Medium or High (see below) |
 | Router gas | fast path 371k; three-leg mix 1.39M to 1.50M (`.gas-snapshot`) |
 

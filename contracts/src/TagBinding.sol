@@ -2,7 +2,7 @@
 pragma solidity 0.8.26;
 
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
-import {SignatureChecker} from "@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol";
+import {SigLib} from "./lib/SigLib.sol";
 import {ITagBinding} from "./interfaces/ITagBinding.sol";
 import {ITagAdapter} from "./interfaces/ITagAdapter.sol";
 
@@ -126,7 +126,7 @@ contract TagBinding is ITagBinding, EIP712 {
         if (nonce != nonces[owner]) revert BadNonce();
         bytes32 digest =
             _hashTypedDataV4(keccak256(abi.encode(BIND_TYPEHASH, registryId, node, destination, nonce, deadline)));
-        if (!SignatureChecker.isValidSignatureNow(owner, digest, sig)) revert BadSignature();
+        if (!SigLib.isValidNow(owner, digest, sig)) revert BadSignature();
         unchecked {
             nonces[owner] = nonce + 1;
         }

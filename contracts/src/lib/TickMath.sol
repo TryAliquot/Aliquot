@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-pragma solidity ^0.8.24;
+pragma solidity 0.8.26;
 
 /// @title TickMath (getSqrtRatioAtTick only)
 /// @notice Solidity 0.8 port of `TickMath.getSqrtRatioAtTick` from Uniswap v3-core

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.24;
+pragma solidity 0.8.26;
 
 /// @title IAssetAllowlist
 /// @notice The verified-asset gate and the venue list. Addresses only, never symbols.

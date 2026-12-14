@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.24;
+pragma solidity 0.8.26;
 
 /// @title IMixRegistry
 /// @notice One receive-mix per wallet. Portable across tags, links and rosters. No admin.

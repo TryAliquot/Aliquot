@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.24;
+pragma solidity 0.8.26;
 
 /// @title IFeeVault
 /// @notice Bounded fee, fixed four-way route. No slice is paid for holding $ALQT.

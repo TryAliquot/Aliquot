@@ -21,15 +21,30 @@ contract Deploy is Script {
     error GovernorNotAContract(address governor);
     error WrongChain(uint256 chainId);
 
+    struct Deployment {
+        AssetAllowlist allowlist;
+        FeeVault feeVault;
+        MixRegistry mixes;
+        TagBinding binding;
+        PriceGuard guard;
+        TagRouter router;
+    }
+
     function run() external {
         if (block.chainid != A.CHAIN_ID) revert WrongChain(block.chainid);
         address governor = vm.envAddress("ALIQUOT_GOVERNOR_SAFE");
         if (governor.code.length == 0) revert GovernorNotAContract(governor);
-
         vm.startBroadcast();
-        AssetAllowlist allowlist = new AssetAllowlist(governor, A.USDC, A.WHYPE, A.ADD_DELAY);
-        FeeVault feeVault = new FeeVault(governor, A.ADD_DELAY);
-        MixRegistry mixes = new MixRegistry(address(allowlist));
+        Deployment memory d = deployAll(governor);
+        vm.stopBroadcast();
+        _print(d);
+    }
+
+    /// @dev The one deployment path, shared with DeployLocal (anvil fork tests) so tests exercise what ships.
+    function deployAll(address governor) internal returns (Deployment memory d) {
+        d.allowlist = new AssetAllowlist(governor, A.USDC, A.WHYPE, A.ADD_DELAY);
+        d.feeVault = new FeeVault(governor, A.ADD_DELAY);
+        d.mixes = new MixRegistry(address(d.allowlist));
 
         bytes32[] memory ids = new bytes32[](2);
         ids[0] = keccak256("ely");
@@ -39,11 +54,11 @@ contract Deploy is Script {
         ads[1] = new ShadowTagAdapter(A.HL_SHADOW);
         uint64[] memory ages = new uint64[](2);
         ages[1] = 1 days; // PROPOSED: a shadow older than a day is too stale to bind or pay
-        TagBinding binding = new TagBinding(governor, A.ADD_DELAY, ids, ads, ages);
+        d.binding = new TagBinding(governor, A.ADD_DELAY, ids, ads, ages);
 
         (bytes32[] memory rids, IPriceGuard.Route[] memory routes) = A.routes();
-        PriceGuard guard = new PriceGuard(
-            address(allowlist),
+        d.guard = new PriceGuard(
+            address(d.allowlist),
             governor,
             A.V4_STATE_VIEW,
             A.TWAP_WINDOW,
@@ -52,24 +67,43 @@ contract Deploy is Script {
             routes,
             A.RATIO_HI_HARD_CAP
         );
-        TagRouter router = new TagRouter(
-            address(allowlist),
-            address(guard),
-            address(mixes),
-            address(binding),
-            address(feeVault),
+        d.router = new TagRouter(
+            address(d.allowlist),
+            address(d.guard),
+            address(d.mixes),
+            address(d.binding),
+            address(d.feeVault),
             A.PERMIT2,
             address(0),
             address(0),
             A.LEG_GAS_BUDGET
         );
-        vm.stopBroadcast();
+    }
 
-        console2.log("AssetAllowlist", address(allowlist));
-        console2.log("FeeVault", address(feeVault));
-        console2.log("MixRegistry", address(mixes));
-        console2.log("TagBinding", address(binding));
-        console2.log("PriceGuard", address(guard));
-        console2.log("TagRouter", address(router));
+    function _print(Deployment memory d) internal pure {
+        console2.log("ALLOWLIST_ADDRESS", address(d.allowlist));
+        console2.log("FEE_VAULT_ADDRESS", address(d.feeVault));
+        console2.log("MIX_REGISTRY_ADDRESS", address(d.mixes));
+        console2.log("TAG_BINDING_ADDRESS", address(d.binding));
+        console2.log("PRICE_GUARD_ADDRESS", address(d.guard));
+        console2.log("ROUTER_ADDRESS", address(d.router));
+    }
+}
+
+/// @notice Anvil-fork deployment for the backend end-to-end test (backend/tests/e2e.anvil.test.ts). The governor is
+/// the broadcasting account, which must be anvil's public test account #0: its key is published, so a deployment
+/// from it is worthless as an official one and is refused for any other sender.
+contract DeployLocal is Deploy {
+    address internal constant ANVIL_ACCOUNT_0 = 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266;
+
+    error NotAnvilTestAccount(address sender);
+
+    function runLocal() external {
+        if (block.chainid != A.CHAIN_ID) revert WrongChain(block.chainid);
+        if (msg.sender != ANVIL_ACCOUNT_0) revert NotAnvilTestAccount(msg.sender);
+        vm.startBroadcast();
+        Deployment memory d = deployAll(msg.sender);
+        vm.stopBroadcast();
+        _print(d);
     }
 }

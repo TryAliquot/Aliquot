@@ -220,4 +220,30 @@ contract MixRegistryTest is BaseTest {
         assertEq(chainId, block.chainid);
         assertEq(verifying, address(mixes));
     }
+
+    /// @dev Regression: an EIP-7702 delegated EOA has code (0xef0100 || delegate). Its own ECDSA signature must
+    /// still be accepted even when the delegate has no ERC-1271 (found by the anvil end-to-end test on Elysium state).
+    function test_setMixBySig_eip7702DelegatedEoa() public {
+        vm.etch(signer, abi.encodePacked(hex"ef0100", address(0xdead)));
+        assertGt(signer.code.length, 0);
+        IMixRegistry.Leg[] memory legs = _legs2(7000, 3000);
+        uint256 deadline = block.timestamp + 1 hours;
+        mixes.setMixBySig(signer, legs, 0, deadline, _sign(signerKey, _digest(signer, legs, 0, deadline)));
+        (IMixRegistry.Leg[] memory got,) = mixes.mixOf(signer);
+        assertEq(got[0].bps, 7000);
+        // another key still cannot sign for the delegated EOA
+        bytes memory wrong = _sign(0xB0B, _digest(signer, legs, 1, deadline));
+        vm.expectRevert(IMixRegistry.BadSignature.selector);
+        mixes.setMixBySig(signer, legs, 1, deadline, wrong);
+    }
+
+    /// @dev A contract wallet cannot be impersonated by an ECDSA key: only its ERC-1271 answer counts.
+    function test_setMixBySig_contractWalletNotSpoofableByEcdsa() public {
+        Mock1271Wallet wallet = new Mock1271Wallet(vm.addr(0xC0FFEE));
+        IMixRegistry.Leg[] memory legs = _legs2(2000, 8000);
+        uint256 deadline = block.timestamp + 1 hours;
+        bytes memory sig = _sign(signerKey, _digest(address(wallet), legs, 0, deadline));
+        vm.expectRevert(IMixRegistry.BadSignature.selector);
+        mixes.setMixBySig(address(wallet), legs, 0, deadline, sig);
+    }
 }

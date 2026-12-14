@@ -2,7 +2,7 @@
 pragma solidity 0.8.26;
 
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
-import {SignatureChecker} from "@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol";
+import {SigLib} from "./lib/SigLib.sol";
 import {IMixRegistry} from "./interfaces/IMixRegistry.sol";
 import {IAssetAllowlist} from "./interfaces/IAssetAllowlist.sol";
 
@@ -47,7 +47,7 @@ contract MixRegistry is IMixRegistry, EIP712 {
         if (nonce != nonces[wallet]) revert BadNonce();
         bytes32 digest =
             _hashTypedDataV4(keccak256(abi.encode(SETMIX_TYPEHASH, wallet, _hashLegs(legs), nonce, deadline)));
-        if (!SignatureChecker.isValidSignatureNow(wallet, digest, sig)) revert BadSignature();
+        if (!SigLib.isValidNow(wallet, digest, sig)) revert BadSignature();
         unchecked {
             nonces[wallet] = nonce + 1;
         }

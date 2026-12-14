@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.24;
+pragma solidity 0.8.26;
 
 /// @title ITagAdapter
 /// @notice One adapter per public registry. Read-only. Aliquot never mints or re-registers a name.
