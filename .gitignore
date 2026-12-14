@@ -14,7 +14,6 @@ delivery/
 .vercel/
 contracts/out/
 contracts/cache/
-contracts/lib/
 contracts/broadcast/
 coverage/
 .DS_Store
