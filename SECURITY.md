@@ -20,4 +20,23 @@ Please avoid accessing other users' data, disrupting live services, or submittin
 
 ## Current status
 
-No contracts are deployed. The web app runs simulations only and never requests signatures for payments.
+- **Not deployed.** No Aliquot contract exists on any chain; see [deployments/README.md](deployments/README.md).
+- **Not independently audited.** The contracts have had an internal review, static analysis (Slither, CI fails on
+  Medium or above), unit, fuzz, invariant and fork tests, and an end-to-end run on a local Elysium fork. None of that
+  replaces an independent audit, which is a deployment gate.
+- The web app runs simulations only and never requests signatures for payments.
+- The API never holds keys or sends transactions; it returns unsigned typed data and calldata.
+
+## Supported versions
+
+| Version | Supported |
+|---|---|
+| 0.1.x | Yes (pre-launch) |
+
+## Known limitations
+
+- Governance is a 48-hour timelock behind a governor that must be a Safe; the Safe does not exist yet.
+- `PriceGuard` reads pool TWAPs and spot prices on Elysium. Thin liquidity makes it refuse conversions (payments then
+  settle in USDC or the paying token), not mis-price them. `MIN_TWAP_LIQUIDITY` is a placeholder until measured.
+- Bridged assets (USDC, kHYPE, KNTQ) carry their bridge's risk; Aliquot cannot detect a bridge failure on chain and
+  the API reports bridge health as unknown (`null`).
