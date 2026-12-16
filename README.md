@@ -14,7 +14,7 @@ Aliquot is receive-mix settlement on Elysium (chain 99901). A recipient sets a m
 - **Landing, case study and guide:** the receive-mix model, safeguards, roadmap, and fee arithmetic for a $1,000 invoice.
 - **Settlement workspace** (`/dashboard`): edit a mix and tag binding, generate a quote, simulate an outcome and inspect the receipt.
 - **Recipient routes:** `/studio.ely` and `/w/<address>`.
-- **Wallet:** MetaMask via EIP-6963, which switches to or adds Elysium.
+- **Wallet:** RainbowKit + wagmi. Any installed browser wallet (EIP-6963), plus mobile wallets by QR code when `VITE_WALLETCONNECT_PROJECT_ID` is set. Connecting adds and switches to Elysium. The workspace never asks the wallet to sign or send.
 - **Network health:** optional read-only backend check at `/dashboard#network`.
 
 ## Repository layout
@@ -39,7 +39,7 @@ bun install
 bun run dev          # http://127.0.0.1:5188
 ```
 
-Copy `.env.example` to `.env` to set `VITE_TRPC_URL` (read-only health) or `ALIQUOT_API_URL` (dev proxy for `/api/aliquot`).
+Copy `.env.example` to `.env` to set `VITE_TRPC_URL` (read-only health), `VITE_WALLETCONNECT_PROJECT_ID` (optional, mobile wallets) or `ALIQUOT_API_URL` (dev proxy for `/api/aliquot`).
 
 ## Test and build
 

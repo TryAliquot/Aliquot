@@ -17,7 +17,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { WalletConnect } from "./WalletConnect";
+import { WalletConnect } from "./wallet";
 import { Network } from "./Network";
 import { Glass } from "./Glass";
 import { ActivityChart, ReceiptDetail, ReceiptTable } from "./Activity";

@@ -1,7 +1,8 @@
+import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { Landing } from "./Marketing";
 import { Reading } from "./Reading";
-import { Dashboard } from "./Dashboard";
+const DashboardApp = lazy(() => import("./DashboardApp"));
 import { isAddress, isTag } from "./model";
 import "./site.css";
 import "./workspace.css";
@@ -11,11 +12,15 @@ const page =
   path === "/" ? (
     <Landing />
   ) : path === "/dashboard" ? (
-    <Dashboard />
+    <Suspense fallback={null}>
+      <DashboardApp />
+    </Suspense>
   ) : path === "/case-study" || path === "/guide" ? (
     <Reading guide={path === "/guide"} />
   ) : isTag(recipient) || isAddress(recipient) ? (
-    <Dashboard initial={recipient} />
+    <Suspense fallback={null}>
+      <DashboardApp initial={recipient} />
+    </Suspense>
   ) : (
     <main className="frame section">
       <h1>Page unavailable</h1>

@@ -3,6 +3,15 @@
 All notable changes. Versions follow [Semantic Versioning](https://semver.org). Nothing in this changelog is
 deployed; see [`deployments/README.md`](deployments/README.md).
 
+## [Unreleased]
+
+### Web app
+
+- Wallet connection now uses RainbowKit 2.2.11 and wagmi 2.19.5 in place of the MetaMask-only connector: any
+  installed browser wallet (EIP-6963), mobile wallets by QR code when `VITE_WALLETCONNECT_PROJECT_ID` is set,
+  Elysium added and selected on connect. Still no signing or sending. The wallet code loads only with the dashboard.
+- `scripts/verify-wallet.mjs` checks the flow against an isolated provider fixture and is part of `bun run verify`.
+
 ## [0.1.0] - 2026-12-14
 
 First tagged release of the code. **Not deployed. Not independently audited.**
