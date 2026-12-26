@@ -29,39 +29,8 @@ jobs:
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Typecheck
         run: bun run check
-      - name: Tests (PGlite Postgres, fake chain, pinned EIP-712 vectors)
+      - name: Tests (PGlite Postgres, fake chain and Jupiter, real ed25519 signatures)
         run: bun test
-      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
-        with:
-          version: v1.8.3
-      - name: ABI drift check (backend ABIs must match the contracts in this commit)
-        run: |
-          (cd ../contracts && forge build --skip test --skip script)
-          bun run abi
-          git diff --exit-code -- src/chain/abi.generated.ts
-
-  e2e:
-    # Deploys the contracts on a local anvil fork of Elysium and drives the backend against them. Reads the public RPC only.
-    if: github.repository == 'tryaliquot/aliquot'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          submodules: recursive
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.4.5
-      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
-        with:
-          version: v1.8.3
-      - name: Anvil fork end to end
-        working-directory: backend
-        run: |
-          bun install --frozen-lockfile --ignore-scripts
-          ANVIL_E2E=1 bun test tests/e2e.anvil.test.ts
 
   image:
     if: github.repository == 'tryaliquot/aliquot'
@@ -74,11 +43,12 @@ jobs:
           persist-credentials: false
       - name: Build the image (base pinned by digest)
         run: docker build --build-arg APP_COMMIT_SHA=${{ github.sha }} -t aliquot-backend:ci backend
-      - name: Smoke test /health reports the commit and "not deployed"
+      - name: Smoke test /health reports the commit and no deployed program
+        # -s, not -f: /health answers 503 when the public RPC is unreachable from CI, and the body is still checked
         run: |
           docker run -d --name api -p 3001:3001 aliquot-backend:ci
-          for i in $(seq 1 30); do curl -fs http://127.0.0.1:3001/health && break; sleep 1; done
-          curl -fs http://127.0.0.1:3001/health | tee health.json
+          for i in $(seq 1 30); do curl -s http://127.0.0.1:3001/health | grep -q version && break; sleep 1; done
+          curl -s http://127.0.0.1:3001/health | tee health.json
           grep -q '"commit":"${{ github.sha }}"' health.json
-          grep -q '"deployed":false' health.json
+          grep -q '"programs":"none"' health.json
           docker rm -f api
