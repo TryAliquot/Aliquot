@@ -2,10 +2,14 @@ import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { Landing } from "./Marketing";
 import { Reading } from "./Reading";
+import { RoadmapPage } from "./RoadmapPage";
+const Whitepaper = lazy(() => import("./Whitepaper"));
 const DashboardApp = lazy(() => import("./DashboardApp"));
-import { isAddress, isTag } from "./model";
+import { isHandle, isSolAddress } from "./solana";
 import "./site.css";
 import "./workspace.css";
+import "./siri.css";
+import "./pages.css";
 const path = location.pathname.replace(/\/$/, "") || "/";
 const recipient = path.startsWith("/w/") ? path.slice(3) : path.slice(1);
 const page =
