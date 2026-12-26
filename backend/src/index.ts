@@ -1,47 +1,40 @@
 import "dotenv/config";
 import { loadConfig } from "./config";
-import { viemReader } from "./chain/reader";
 import { pgDb } from "./db";
 import { migrate } from "./db/migrate";
 import { createApp } from "./http/app";
 import { log } from "./http/log";
 import { rateLimiter } from "./http/rateLimit";
-import { kyberSource } from "./quote/kyber";
-import { startIndexer, viemLogSource } from "./workers/indexer";
-import { startGuardSampler } from "./workers/guardSampler";
+import { jupiterSource } from "./solana/jupiter";
+import { solanaClient } from "./solana/rpc";
+import { startWatcher } from "./workers/watcher";
 
 const cfg = loadConfig();
-log("service_starting", { commit: cfg.APP_COMMIT_SHA, env: cfg.NODE_ENV, deployed: cfg.contracts !== null });
+log("service_starting", { commit: cfg.APP_COMMIT_SHA, env: cfg.NODE_ENV, cluster: cfg.SOLANA_CLUSTER, feeBps: cfg.FEE_BPS });
 
-const db = cfg.DATABASE_URL ? pgDb(cfg.DATABASE_URL) : null;
+const db = !cfg.DATABASE_URL
+  ? null
+  : cfg.DATABASE_URL.startsWith("pglite:")
+    ? await (await import("./db/pglite")).pgliteDb(cfg.DATABASE_URL.slice("pglite:".length))
+    : pgDb(cfg.DATABASE_URL);
 if (db) {
   const applied = await migrate(db);
   log("database_migrations_complete", { applied });
 } else {
-  log("database_not_configured", { note: "receipts, history and stats are unavailable; quotes are not stored" });
+  log("database_not_configured", { note: "profiles, quotes and receipts need DATABASE_URL" });
 }
 
-const chain = cfg.contracts ? viemReader(cfg.ELY_RPC_URL, cfg.contracts) : null;
-const source =
-  chain && cfg.contracts
-    ? kyberSource({ clientId: cfg.KYBER_CLIENT_ID, router: cfg.contracts.router, isVenue: (t, s) => chain.isVenue(t, s) })
-    : null;
+const chain = solanaClient(cfg.SOLANA_RPC_URL);
+const swaps = jupiterSource(cfg.JUPITER_API_URL, cfg.JUPITER_API_KEY);
+const now = () => Math.floor(Date.now() / 1000);
 
 const stops: (() => void)[] = [];
-if (cfg.WORKERS_ENABLED && db && chain && cfg.contracts) {
-  stops.push(startIndexer(db, viemLogSource(cfg.ELY_RPC_URL), cfg.contracts, cfg.DEPLOY_BLOCK));
-  stops.push(startGuardSampler(db, chain));
-  log("workers_started", { workers: ["indexer", "guard-sampler"] });
+if (cfg.WORKERS_ENABLED && db) {
+  stops.push(startWatcher({ cfg, db, chain, swaps, now }));
+  log("workers_started", { workers: ["watcher"] });
 }
 
-const app = createApp({
-  cfg,
-  chain,
-  db,
-  source,
-  limiter: rateLimiter(cfg.QUOTE_RATE_LIMIT_PER_MINUTE),
-  now: () => Math.floor(Date.now() / 1000),
-});
+const app = createApp({ cfg, db, chain, swaps, limiter: rateLimiter(cfg.QUOTE_RATE_LIMIT_PER_MINUTE), now });
 const server = app.listen(cfg.PORT, () => log("service_started", { port: cfg.PORT, commit: cfg.APP_COMMIT_SHA }));
 
 const shutdown = async (signal: string) => {
