@@ -15,20 +15,21 @@ import {
   SlidersHorizontal,
   Wallet,
   Waves,
+  X,
 } from "lucide-react";
 import { Label } from "./ui";
 import { baseMix, distribute, money } from "./model";
 import "./payment-stories.css";
 
 const nodes = [
-  { Icon: CircleDollarSign, label: "USDC · 50%", tone: "#3877a7" },
-  { Icon: Waves, label: "HYPE · 30%", tone: "#387768" },
-  { Icon: Layers3, label: "kHYPE · 20%", tone: "#69629a" },
+  { Icon: Waves, label: "SOL · 50%", tone: "#387768" },
+  { Icon: CircleDollarSign, label: "USDC · 30%", tone: "#3877a7" },
+  { Icon: Layers3, label: "USDT · 20%", tone: "#69629a" },
   { Icon: SlidersHorizontal, label: "Mix totals 100%", tone: "#9b7452" },
-  { Icon: Wallet, label: "Wallet sets the mix", tone: "#4d618b" },
-  { Icon: AtSign, label: "Bound tag · studio.ely", tone: "#86596c" },
-  { Icon: Fingerprint, label: "Pinned destination", tone: "#536d78" },
-  { Icon: ShieldCheck, label: "Per-leg price limits", tone: "#70734f" },
+  { Icon: Wallet, label: "Wallet signs the mix", tone: "#4d618b" },
+  { Icon: AtSign, label: "Pay link · aliquot/studio", tone: "#86596c" },
+  { Icon: Fingerprint, label: "Browser-checked wallet", tone: "#536d78" },
+  { Icon: ShieldCheck, label: "Per-swap minimums", tone: "#70734f" },
 ];
 const inputCents = 100000;
 
@@ -103,13 +104,7 @@ export function How() {
   const [selected, select] = useState(false),
     [fallback, settle] = useState(false),
     [pass, replay] = useState(0);
-  const deliveries = distribute(
-    inputCents,
-    baseMix,
-    "USDC",
-    fallback ? "USDC fallback" : "As requested",
-    "kHYPE",
-  );
+  const deliveries = distribute(inputCents, baseMix, fallback ? "Reverted" : "As requested");
   function run(next: boolean) {
     select(next);
     settle(next);
@@ -124,7 +119,7 @@ export function How() {
     >
       <Label>How it works</Label>
       <h2>
-        A client pays one tag.{" "}
+        A client pays one name.{" "}
         <em>The studio sets the mix and sees where each share lands.</em>
       </h2>
       <div className="processGrid">
@@ -135,8 +130,8 @@ export function How() {
           <div className="processCaption">
             <h3>Set the studio’s mix</h3>
             <p>
-              The example wallet asks for 50% USDC, 30% HYPE and 20% kHYPE. The
-              tag points payers to that wallet.
+              The example studio signs a mix of 50% SOL, 30% USDC and 20% USDT.
+              Its pay link points payers to that wallet.
             </p>
           </div>
         </article>
@@ -144,22 +139,22 @@ export function How() {
           <div className="processStage">
             <div className="paymentComposer">
               <div className="typedLine" key={pass}>
-                <span>Pay 1,000 USDC to studio.ely</span>
+                <span>Pay 1,000 USDC to @studio</span>
               </div>
               <div className="pinLine">
-                <Fingerprint size={12} /> Pinned wallet{" "}
-                <code>0x0000…a11ce</code>
+                <Fingerprint size={12} /> Signed wallet{" "}
+                <code>5tud…a11c</code>
               </div>
               <div className="composerTools">
                 <label>
                   <Route size={15} />
                   <select
                     aria-label="Example settlement route"
-                    value={selected ? "fallback" : "normal"}
-                    onChange={(e) => run(e.target.value === "fallback")}
+                    value={selected ? "reverted" : "normal"}
+                    onChange={(e) => run(e.target.value === "reverted")}
                   >
                     <option value="normal">Requested mix</option>
-                    <option value="fallback">USDC fallback</option>
+                    <option value="reverted">Price moves</option>
                   </select>
                   <ChevronDown size={12} />
                 </label>
@@ -177,8 +172,8 @@ export function How() {
           <div className="processCaption">
             <h3>Review the payment</h3>
             <p>
-              The client checks the pinned wallet and expected amounts. Try the
-              USDC fallback to see what changes on the receipt.
+              The client’s browser checks the signed wallet and simulates each
+              share. Try “Price moves” to see an all-or-nothing revert.
             </p>
           </div>
         </article>
@@ -199,29 +194,25 @@ export function How() {
                       style={{ "--row": i } as CSSProperties}
                     >
                       <Icon size={14} />
-                      <span>
-                        {leg.outcome === "USDC fallback"
-                          ? "kHYPE → USDC"
-                          : leg.requested}
-                      </span>
+                      <span>{leg.requested}</span>
                       <b>{money(leg.cents).replace(".00", "")}</b>
-                      <Check size={12} />
+                      {leg.outcome === "Reverted" ? <X size={12} /> : <Check size={12} />}
                     </div>
                   );
                 })}
               </div>
               <div className="deliveryNote" role="status">
                 {fallback
-                  ? "kHYPE missed its limit · $200 delivered as USDC"
-                  : "$500 direct · $500 allocated to swaps"}
+                  ? "SOL swap missed its minimum · nothing moved, client keeps 1,000 USDC"
+                  : "$300 direct · $700 swapped · one transaction"}
               </div>
             </div>
           </div>
           <div className="processCaption">
             <h3>Check each delivery</h3>
             <p>
-              The receipt shows the dollar value of each share. If the kHYPE
-              swap misses its price limit, that share can arrive in USDC.
+              The receipt is read from the confirmed transaction. If any swap
+              would miss its minimum, the whole payment reverts instead.
             </p>
           </div>
         </article>
@@ -231,21 +222,9 @@ export function How() {
 }
 
 const lanes = [
-  {
-    asset: "USDC",
-    share: 50,
-    amount: "$500",
-    route: "Direct transfer",
-    end: 250,
-  },
-  { asset: "HYPE", share: 30, amount: "$300", route: "Conversion", end: 650 },
-  {
-    asset: "kHYPE",
-    share: 20,
-    amount: "$200",
-    route: "Conditional conversion",
-    end: 900,
-  },
+  { asset: "SOL", share: 50, amount: "$500", route: "Swap · native SOL", end: 250 },
+  { asset: "USDC", share: 30, amount: "$300", route: "Direct transfer", end: 650 },
+  { asset: "USDT", share: 20, amount: "$200", route: "Swap via Jupiter", end: 900 },
 ];
 export function PaymentSplit() {
   const { ref, visible } = useOnScreen();
@@ -262,7 +241,7 @@ export function PaymentSplit() {
         <div>
           <span className="feeSwitch">
             <i />
-            Fee switch off
+            Aliquot fee off
           </span>
           <button
             type="button"
@@ -345,7 +324,7 @@ export function PaymentSplit() {
           <Coins size={13} /> Values shown in USD
         </span>
         <span>
-          Aliquot conversion fee <b>$0.00</b>
+          Aliquot fee <b>$0.00</b>
         </span>
       </div>
     </figure>
