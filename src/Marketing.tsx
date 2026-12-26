@@ -491,13 +491,13 @@ function Protection() {
     <section className="dark">
       <div className="frame section protect">
         <Label>Settlement safeguards</Label>
-        <h2>Where the router draws the line.</h2>
-        <p>Three constraints in the proposed settlement contracts.</p>
+        <h2>Where a payment draws the line.</h2>
+        <p>Three guarantees, with no Aliquot program on-chain.</p>
         <div className="protectGrid">
           {[
-            ["depth", "Price checks on conversions"],
-            ["routing", "Zero router residue"],
-            ["binding", "Pinned destination"],
+            ["depth", "A minimum on every swap"],
+            ["routing", "All shares or none"],
+            ["binding", "Browser-checked destination"],
           ].map(([f, t]) => (
             <div key={f}>
               <img src={"/assets/" + f + ".png"} alt="" />
@@ -509,17 +509,17 @@ function Protection() {
           <div>
             <Label>Protocol guide</Label>
             <h3>
-              See what happens <em>when a leg cannot fill.</em>
+              See what happens <em>when a swap can’t fill.</em>
             </h3>
-            <a href="/guide#fallback" className="plainCta">
-              Read the fallback rules <ArrowUpRight size={13} />
+            <a href="/guide#atomic" className="plainCta">
+              Read how payments revert <ArrowUpRight size={13} />
             </a>
           </div>
           <div className="guardImage">
             <div>
-              <Status>Example receipt</Status>
-              <strong>kHYPE leg</strong>
-              <p>Arrived as USDC</p>
+              <Status>Example payment</Status>
+              <strong>SOL swap</strong>
+              <p>Reverted, payer kept funds</p>
               <small>Price outside recipient limit</small>
             </div>
           </div>
