@@ -60,19 +60,13 @@ const t = initTRPC.context<Ctx>().create({
 export const router = t.router;
 export const publicProcedure = t.procedure;
 
-/** Chain-backed procedures need the deployment. */
-export const deployedProcedure = t.procedure.use(({ ctx, next }) => {
-  if (!ctx.chain) fail("NOT_DEPLOYED");
-  return next({ ctx: { ...ctx, chain: ctx.chain! } });
-});
-
-/** Quote procedures: per-IP budget (brief proposal: 60 a minute). */
-export const quoteProcedure = deployedProcedure.use(({ ctx, next }) => {
-  if (!ctx.limiter.take(ctx.ip)) fail("RATE_LIMITED");
-  return next();
-});
-
 export const dbProcedure = t.procedure.use(({ ctx, next }) => {
   if (!ctx.db) fail("NO_DATABASE");
   return next({ ctx: { ...ctx, db: ctx.db! } });
+});
+
+/** Quote building calls Jupiter and simulates: per-IP budget. */
+export const quoteProcedure = dbProcedure.use(({ ctx, next }) => {
+  if (!ctx.limiter.take(ctx.ip)) fail("RATE_LIMITED");
+  return next();
 });
