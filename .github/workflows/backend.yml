@@ -2,9 +2,9 @@ name: Backend
 
 on:
   push:
-    paths: ["backend/**", "contracts/src/**", ".github/workflows/backend.yml"]
+    paths: ["backend/**", "src/profile.ts", ".github/workflows/backend.yml"]
   pull_request:
-    paths: ["backend/**", "contracts/src/**", ".github/workflows/backend.yml"]
+    paths: ["backend/**", "src/profile.ts", ".github/workflows/backend.yml"]
 
 permissions:
   contents: read
@@ -21,7 +21,6 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          submodules: recursive
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
