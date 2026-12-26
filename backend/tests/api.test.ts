@@ -37,208 +37,269 @@ async function code(p: Promise<unknown>): Promise<string> {
   }
 }
 
+/** Draft on the server, sign in the "wallet", save: the same three steps the web app takes. */
+async function setProfile(w = alice, handle = "studio", legs = [{ token: "SOL", bps: 5000 }, { token: "USDC", bps: 3000 }, { token: "USDT", bps: 2000 }]) {
+  const c = caller();
+  const d = await c.profile.draft({ handle, wallet: w.wallet, legs, slippageBps: 50 });
+  return c.profile.save({ ...d.fields, signature: w.sign(d.message) });
+}
+
 beforeEach(async () => {
   chain = new FakeChain();
+  swaps = new FakeSwaps();
   db = await testDb();
-  now = 1_765_000_000;
+  now = Math.floor(Date.parse("2026-12-26T10:00:00Z") / 1000);
 });
 
-describe("health and deployment status", () => {
-  test("not deployed: honest nulls, never a healthy-looking default", async () => {
-    const h = await caller({ chain: null }).health();
-    expect(h).toMatchObject({ deployed: false, conversionsOff: null, bridgeHealthOk: null, headBlock: null, commit: "abc123" });
-    expect(await code(caller({ chain: null }).assets.list())).toBe("NOT_DEPLOYED");
+describe("profiles", () => {
+  test("draft → sign → save → get, by handle and by wallet", async () => {
+    const saved = await setProfile();
+    expect(saved.version).toBe(1);
+    const byHandle = await caller().profile.get({ handle: "@Studio" });
+    expect(byHandle?.wallet).toBe(alice.wallet);
+    expect(byHandle?.message).toContain("Mix: SOL 50%, USDC 30%, USDT 20%");
+    expect((await caller().profile.get({ wallet: alice.wallet }))?.handle).toBe("studio");
   });
 
-  test("deployed: guard status per asset and the head block", async () => {
-    chain.guards[KNTQ.toLowerCase()] = { ok: false, priceX18: 0n, reason: "Stale" };
-    const h = await caller().health();
-    expect(h.deployed).toBe(true);
-    expect(h.headBlock).toBe("1000");
-    expect(h.assets.find((a) => a.address === KNTQ)).toMatchObject({ guardOk: false, reason: "Stale" });
-    expect(h.bridgeHealthOk).toBeNull();
-  });
-});
-
-describe("assets and mixes", () => {
-  test("assets.list carries caps, slippage and disclosures as strings", async () => {
-    const r = await caller().assets.list();
-    expect(r.assets).toHaveLength(3);
-    expect(r.assets[0]).toMatchObject({ address: USDC, symbol: "USDC", decimals: 6, guardOk: true });
-    expect(r.assets[2]!.maxLegUsdc).toBe("2500000000");
-    expect(r.assets[0]!.disclosure).toContain("Bridged USDC");
+  test("editing bumps the version; renaming frees the old handle", async () => {
+    await setProfile();
+    const v2 = await setProfile(alice, "studio-two", [{ token: "USDC", bps: 10_000 }]);
+    expect(v2.version).toBe(2);
+    expect(await caller().profile.get({ handle: "studio" })).toBeNull();
+    expect((await caller().profile.available({ handle: "studio" })).available).toBe(true);
   });
 
-  test("mix.get returns the own and effective mix", async () => {
-    chain.mixes.set(ALICE.toLowerCase(), [{ asset: KNTQ, bps: 10_000, maxSlippageBps: 0, deliverNative: false }]);
-    chain.delisted.add(KNTQ.toLowerCase());
-    const r = await caller().mix.get({ wallet: ALICE });
-    expect(r.isDefault).toBe(false);
-    expect(r.effective[0]!.asset).toBe(USDC);
-    expect(r.delistedMask).toBe("1");
+  test("handles are first come, first served", async () => {
+    await setProfile();
+    expect(await caller().profile.available({ handle: "studio" })).toEqual({ available: false, reason: "taken" });
+    expect(await caller().profile.available({ handle: "studio", wallet: alice.wallet })).toEqual({ available: true, reason: null });
+    expect(await code(setProfile(mallory, "studio"))).toBe("HANDLE_TAKEN");
+    expect((await caller().profile.available({ handle: "pay" })).reason).toBe("reserved");
   });
 
-  test("mix.prepareSet: typed data plus a direct call, and the contract's own rules", async () => {
-    const legs: Leg[] = [
-      { asset: USDC, bps: 6000, maxSlippageBps: 0, deliverNative: false },
-      { asset: WHYPE, bps: 4000, maxSlippageBps: 75, deliverNative: true },
-    ];
-    const r = await caller().mix.prepareSet({ wallet: ALICE, legs });
-    expect(r.typedData.primaryType).toBe("SetMix");
-    expect(r.typedData.domain).toMatchObject({ name: "Aliquot MixRegistry", chainId: 99_901, verifyingContract: CONTRACTS.mixRegistry });
-    expect(r.nonce).toBe("7");
-    expect(r.directCall.to).toBe(CONTRACTS.mixRegistry);
-
-    const bad = (l: typeof legs) => code(caller().mix.prepareSet({ wallet: ALICE, legs: l }));
-    expect(await bad([{ ...legs[0]!, bps: 9_999 }])).toBe("BAD_INPUT");
-    expect(await bad([legs[0]!, { ...legs[0]!, bps: 4000 }])).toBe("BAD_INPUT"); // duplicate
-    expect(await bad([{ ...legs[0]!, bps: 10_000, deliverNative: true }])).toBe("BAD_INPUT");
-    expect(await bad([{ ...legs[0]!, bps: 10_000, maxSlippageBps: 5 }])).toBe("BAD_INPUT");
-    const fake = "0x0269031ace34a7821e9D9980d087c35cE7c19EEF";
-    expect(await bad([{ asset: getAddress(fake), bps: 10_000, maxSlippageBps: 0, deliverNative: false }])).toBe("ASSET_NOT_ELIGIBLE");
+  test("forged or replayed profiles are refused", async () => {
+    const c = caller();
+    const d = await c.profile.draft({ handle: "studio", wallet: alice.wallet, legs: [{ token: "USDC", bps: 10_000 }], slippageBps: 50 });
+    // mallory signs a profile that claims alice's wallet
+    expect(await code(c.profile.save({ ...d.fields, signature: mallory.sign(d.message) }))).toBe("BAD_SIGNATURE");
+    const good = { ...d.fields, signature: alice.sign(d.message) };
+    await c.profile.save(good);
+    expect(await code(c.profile.save(good))).toBe("STALE_VERSION"); // the same message again
+    now += 20 * 60;
+    const old = await caller().profile.draft({ handle: "studio", wallet: alice.wallet, legs: [{ token: "SOL", bps: 10_000 }], slippageBps: 50 });
+    now += 20 * 60;
+    expect(await code(caller().profile.save({ ...old.fields, signature: alice.sign(old.message) }))).toBe("STALE_MESSAGE");
   });
 });
 
-describe("tags", () => {
-  const bona = parseTag("bona.ely");
-  const live = { owner: ALICE, expiry: 1_900_000_000n, active: true, materialized: true, freshness: 0n };
-
-  test("payable when bound to the live owner", async () => {
-    chain.tags.set(bona.tagHash, { state: live, dest: { ok: true, destination: PAYER, owner: ALICE } });
-    const r = await caller().tag.resolve({ tag: "Bona.ELY" });
-    expect(r).toMatchObject({ tag: "bona.ely", payable: true, destination: PAYER, owner: ALICE, hyperevmOwner: null, ownerMatch: null });
-    expect(r.reason).toBeUndefined();
+describe("pay: quote → sign → confirm", () => {
+  test("a handle resolves to its signed mix; the quote is an unsigned transaction for the payer", async () => {
+    await setProfile();
+    const r = await caller().recipient({ to: "studio" });
+    expect(r).toMatchObject({ wallet: alice.wallet, handle: "studio", isDefault: false });
+    const q = await caller().quote({ to: "studio", payer: bob.wallet, inputMint: WSOL_MINT, amount: "2000000000" });
+    expect(q.legs.map((l) => [l.token, l.kind])).toEqual([["SOL", "transfer"], ["USDC", "swap"], ["USDT", "swap"]]);
+    expect(q.valueUsd).toBe("300");
+    expect(decodeTx(q.transaction).feePayer).toBe(bob.wallet);
+    expect(q.expiresAt).toBe(now + 45);
   });
 
-  test("unbound, inactive, owner changed and disabled registries are not payable", async () => {
-    chain.tags.set(bona.tagHash, { state: live, dest: { ok: false, error: "UNBOUND" } });
-    expect((await caller().tag.resolve({ tag: "bona.ely" })).reason).toBe("UNBOUND");
-    chain.tags.set(bona.tagHash, { state: live, dest: { ok: false, error: "OWNER_MISMATCH" } });
-    expect((await caller().tag.resolve({ tag: "bona.ely" })).reason).toBe("OWNER_MISMATCH");
-    chain.tags.set(bona.tagHash, { state: { ...live, active: false }, dest: { ok: false, error: "INACTIVE" } });
-    expect((await caller().tag.resolve({ tag: "bona.ely" })).reason).toBe("INACTIVE");
-    chain.enabled = false;
-    expect((await caller().tag.resolve({ tag: "bona.ely" })).reason).toBe("REGISTRY_DISABLED");
+  test("a wallet without a profile gets the default: all USDC", async () => {
+    const r = await caller().recipient({ to: alice.wallet });
+    expect(r).toMatchObject({ isDefault: true, legs: [{ token: "USDC", bps: 10_000 }] });
+    const q = await caller().quote({ to: alice.wallet, payer: bob.wallet, inputMint: MIX_TOKENS.USDC.mint, amount: "5000000" });
+    expect(q.legs).toHaveLength(1);
+    expect(q.legs[0]!.kind).toBe("transfer");
   });
 
-  test("look-alike or malformed tags are refused, not normalised", async () => {
-    for (const t of ["bоna.ely", "bona", "bona.eth", "-bona.ely", "bo na.ely", "a".repeat(64) + ".ely"]) {
-      expect(await code(caller().tag.resolve({ tag: t }))).toBe("BAD_INPUT");
-    }
+  test("confirm: waits for the transaction, verifies it, and is idempotent", async () => {
+    await setProfile(alice, "studio", [{ token: "SOL", bps: 10_000 }]);
+    const q = await caller().quote({ to: "studio", payer: bob.wallet, inputMint: MIX_TOKENS.USDC.mint, amount: "150000000" });
+    expect(await caller().confirm({ quoteId: q.quoteId, signature: SIG })).toEqual({ status: "pending", receipt: null });
+
+    chain.txs.set(SIG, parsedTx({ payer: bob.wallet, recipient: alice.wallet, memo: memoFor(q.quoteId), solDelta: BigInt(q.legs[0]!.expectedOut) }));
+    const done = await caller().confirm({ quoteId: q.quoteId, signature: SIG });
+    expect(done.status).toBe("confirmed");
+    expect(done.receipt).toMatchObject({ verified: true, payer: bob.wallet, recipient: alice.wallet, handle: "studio", valueUsdMicro: "150000000" });
+    expect((await caller().confirm({ quoteId: q.quoteId, signature: SIG })).receipt?.signature).toBe(SIG);
+    expect(await code(caller().confirm({ quoteId: q.quoteId, signature: "6".repeat(88) }))).toBe("TX_MISMATCH");
+
+    const hist = await caller().receipts.history({ wallet: alice.wallet, role: "recipient" });
+    expect(hist.items.map((i) => i.signature)).toEqual([SIG]);
+    expect((await caller().receipts.history({ wallet: bob.wallet, role: "recipient" })).items).toHaveLength(0);
+    expect(await caller().stats()).toEqual({ profiles: 1, payments: 1, verified: 1, volumeUsd: "150" });
   });
 
-  test("bind.prepare uses the live owner's nonce and defaults the destination to the owner", async () => {
-    chain.tags.set(bona.tagHash, { state: live, dest: { ok: false, error: "UNBOUND" } });
-    const r = await caller().bind.prepare({ tag: "bona.ely" });
-    expect(r.suggestedDestination).toBe(ALICE);
-    expect(r.typedData.message).toMatchObject({ destination: ALICE, nonce: "2", node: bona.node });
-    chain.tags.set(bona.tagHash, { state: { ...live, active: false }, dest: { ok: false, error: "INACTIVE" } });
-    expect(await code(caller().bind.prepare({ tag: "bona.ely" }))).toBe("TAG_NOT_FOUND");
+  test("confirm refuses a transaction that does not match the quote", async () => {
+    await setProfile();
+    const q = await caller().quote({ to: "studio", payer: bob.wallet, inputMint: WSOL_MINT, amount: "1000000000" });
+    chain.txs.set(SIG, parsedTx({ payer: mallory.wallet, recipient: alice.wallet, memo: memoFor(q.quoteId), solDelta: 1n }));
+    expect(await code(caller().confirm({ quoteId: q.quoteId, signature: SIG }))).toBe("TX_MISMATCH");
+    chain.txs.set(SIG, parsedTx({ payer: bob.wallet, recipient: alice.wallet, memo: memoFor(q.quoteId), err: { InstructionError: [3, { Custom: 6001 }] } }));
+    expect(await code(caller().confirm({ quoteId: q.quoteId, signature: SIG }))).toBe("TX_FAILED");
+  });
+
+  test("errors: unknown handle, paying yourself, no route, empty wallet, rate limit, no database", async () => {
+    await setProfile();
+    expect(await code(caller().recipient({ to: "nobody" }))).toBe("HANDLE_NOT_FOUND");
+    expect(await code(caller().quote({ to: "studio", payer: alice.wallet, inputMint: WSOL_MINT, amount: "1000" }))).toBe("SELF_PAYMENT");
+    swaps.noRouteTo.add(MIX_TOKENS.USDT.mint);
+    expect(await code(caller().quote({ to: "studio", payer: bob.wallet, inputMint: WSOL_MINT, amount: "1000000000" }))).toBe("NO_ROUTE");
+    swaps.noRouteTo.clear();
+    chain.simErr = "InsufficientFundsForFee";
+    expect(await code(caller().quote({ to: "studio", payer: bob.wallet, inputMint: WSOL_MINT, amount: "1000000000" }))).toBe("INSUFFICIENT_FUNDS");
+    chain.simErr = null;
+    swaps.down = true;
+    expect(await code(caller().quote({ to: "studio", payer: bob.wallet, inputMint: WSOL_MINT, amount: "1000000000" }))).toBe("UPSTREAM_UNAVAILABLE");
+    const tight = caller({ limiter: rateLimiter(1, () => now * 1000) });
+    swaps.down = false;
+    await tight.quote({ to: "studio", payer: bob.wallet, inputMint: WSOL_MINT, amount: "1000000000" });
+    expect(await code(tight.quote({ to: "studio", payer: bob.wallet, inputMint: WSOL_MINT, amount: "1000000000" }))).toBe("RATE_LIMITED");
+    expect(await code(caller({ db: null }).profile.get({ handle: "studio" }))).toBe("NO_DATABASE");
   });
 });
 
-describe("pay.quote and pay.buildTx", () => {
-  beforeEach(() => {
-    chain.mixes.set(ALICE.toLowerCase(), [
-      { asset: USDC, bps: 5000, maxSlippageBps: 0, deliverNative: false },
-      { asset: WHYPE, bps: 3000, maxSlippageBps: 0, deliverNative: false },
-      { asset: KNTQ, bps: 2000, maxSlippageBps: 0, deliverNative: false },
+describe("watcher", () => {
+  test("settles a payment whose browser never called confirm, matched by memo; then finalizes", async () => {
+    await setProfile(alice, "studio", [{ token: "SOL", bps: 10_000 }]);
+    const q = await caller().quote({ to: "studio", payer: bob.wallet, inputMint: MIX_TOKENS.USDC.mint, amount: "150000000" });
+    const deps = { cfg: cfg(), db, chain, swaps, now: () => now };
+    expect(await watchOnce(deps)).toEqual({ settled: 0, finalized: 0 });
+
+    chain.sigs.set(alice.wallet, [
+      { signature: "7".repeat(88), memo: "[13] aliquot:ffffffffffffffffffffffffffffffff", err: null, slot: 1 },
+      { signature: SIG, memo: `[40] ${memoFor(q.quoteId)}`, err: null, slot: 2 },
     ]);
+    chain.txs.set(SIG, parsedTx({ payer: bob.wallet, recipient: alice.wallet, memo: memoFor(q.quoteId), solDelta: BigInt(q.legs[0]!.minOut) }));
+    expect(await watchOnce(deps)).toEqual({ settled: 1, finalized: 0 });
+    chain.finalizedSigs.add(SIG);
+    expect(await watchOnce(deps)).toEqual({ settled: 0, finalized: 1 });
+    expect((await caller().receipts.bySignature({ signature: SIG }))?.finalized).toBe(true);
   });
 
-  test("quote to a wallet, then build the direct transaction that encodes the same params", async () => {
-    const q = await caller().pay.quote({ to: { wallet: ALICE }, tokenIn: USDC, amountIn: "1000000000" });
-    expect(q.valueUsdc).toBe("1000000000");
-    expect(q.expiresAt).toBe(now + 10);
-    expect(q.preview[0]!.legs.map((l) => l.expectedRung)).toEqual([0, 1, 1]);
-    expect(q.params.steps).toHaveLength(2);
-
-    const tx = await caller().pay.buildTx({ quoteId: q.quoteId, payer: PAYER, mode: "direct" });
-    if (tx.mode !== "direct") throw new Error("mode");
-    expect(tx.to).toBe(CONTRACTS.router);
-    expect(tx.value).toBe("0");
-    expect(BigInt(tx.gas)).toBe(BigInt(q.estimatedGas)); // the plan's limit, not an estimate
-    expect(tx.approvals).toEqual([{ token: USDC, spender: CONTRACTS.router, amount: "1000000000" }]);
-    const decoded = decodeFunctionData({ abi: tagRouterAbi, data: tx.data });
-    expect(decoded.functionName).toBe("pay");
-    const p = decoded.args[0] as unknown as Parameters<typeof paramsHash>[0];
-    expect(paramsHash({ ...p, deadline: Number(p.deadline) })).toBe(q.paramsHash);
-  });
-
-  test("native HYPE: value carries the amount and no approval is needed; Permit2 is refused", async () => {
-    const q = await caller().pay.quote({ to: { wallet: ALICE }, tokenIn: NATIVE, amountIn: (40n * 10n ** 18n).toString() });
-    const tx = await caller().pay.buildTx({ quoteId: q.quoteId, payer: PAYER, mode: "direct" });
-    if (tx.mode !== "direct") throw new Error("mode");
-    expect(tx.value).toBe((40n * 10n ** 18n).toString());
-    expect(tx.approvals).toEqual([]);
-    expect(await code(caller().pay.buildTx({ quoteId: q.quoteId, payer: PAYER, mode: "permit2" }))).toBe("BAD_INPUT");
-  });
-
-  test("permit2: the witness is the stored params hash and the spender is the router", async () => {
-    const q = await caller().pay.quote({ to: { wallet: ALICE }, tokenIn: USDC, amountIn: "5000000" });
-    const tx = await caller().pay.buildTx({ quoteId: q.quoteId, payer: PAYER, mode: "permit2" });
-    if (tx.mode !== "permit2") throw new Error("mode");
-    expect(tx.typedData.message.witness.paramsHash).toBe(q.paramsHash);
-    expect(tx.typedData.message.spender).toBe(CONTRACTS.router);
-    expect(BigInt(tx.permitNonce)).toBeLessThan(1n << 248n);
-  });
-
-  test("expired quotes and tampered stored params are refused", async () => {
-    const q = await caller().pay.quote({ to: { wallet: ALICE }, tokenIn: USDC, amountIn: "5000000" });
-    now += 11;
-    expect(await code(caller().pay.buildTx({ quoteId: q.quoteId, payer: PAYER, mode: "direct" }))).toBe("QUOTE_EXPIRED");
-    now -= 11;
-    await db.query(
-      `UPDATE quotes SET params = jsonb_set(params, '{expectedDestination}', '"${PAYER}"') WHERE id = $1`,
-      [q.quoteId],
-    );
-    expect(await code(caller().pay.buildTx({ quoteId: q.quoteId, payer: PAYER, mode: "direct" }))).toBe("SIGNATURE_MISMATCH");
-  });
-
-  test("tag recipients: unbound and owner-mismatch tags get the brief's error codes", async () => {
-    const t = parseTag("bona.ely");
-    const live = { owner: ALICE, expiry: 1_900_000_000n, active: true, materialized: true, freshness: 0n };
-    chain.tags.set(t.tagHash, { state: live, dest: { ok: false, error: "UNBOUND" } });
-    expect(await code(caller().pay.quote({ to: { tag: "bona.ely" }, tokenIn: USDC, amountIn: "1" }))).toBe("TAG_UNBOUND");
-    chain.tags.set(t.tagHash, { state: live, dest: { ok: false, error: "OWNER_MISMATCH" } });
-    expect(await code(caller().pay.quote({ to: { tag: "bona.ely" }, tokenIn: USDC, amountIn: "1" }))).toBe("OWNER_MISMATCH");
-    chain.tags.set(t.tagHash, { state: live, dest: { ok: true, destination: ALICE, owner: ALICE } });
-    const q = await caller().pay.quote({ to: { tag: "bona.ely" }, tokenIn: USDC, amountIn: "1000000" });
-    expect(q.params.registryId).toBe(t.registryId);
-    expect(q.params.expectedDestination).toBe(ALICE);
-  });
-
-  test("inputs: zero, negative, non-decimal and oversize amounts are rejected", async () => {
-    for (const amountIn of ["0", "-1", "1e6", "0x10", "1".repeat(79)]) {
-      const r = await code(caller().pay.quote({ to: { wallet: ALICE }, tokenIn: USDC, amountIn }));
-      expect(r).not.toBe("OK");
-    }
-  });
-
-  test("rate limit: 60 quotes a minute per IP", async () => {
-    const c = caller({ limiter: rateLimiter(3, () => now * 1000) });
-    for (let i = 0; i < 3; i++) await c.pay.quote({ to: { wallet: ALICE }, tokenIn: USDC, amountIn: "1000000" });
-    expect(await code(c.pay.quote({ to: { wallet: ALICE }, tokenIn: USDC, amountIn: "1000000" }))).toBe("RATE_LIMITED");
-  });
-
-  test("an RPC failure surfaces as UPSTREAM_UNAVAILABLE without leaking the cause", async () => {
-    chain.activeAssets = async () => {
-      throw new Error("connect ECONNREFUSED https://secret-provider.example/v2/KEY");
-    };
-    const msg = await code(caller().pay.quote({ to: { wallet: ALICE }, tokenIn: USDC, amountIn: "1000000" }));
-    expect(msg).toBe("UPSTREAM_UNAVAILABLE");
+  test("quotes expire after their grace period", async () => {
+    await setProfile();
+    await caller().quote({ to: "studio", payer: bob.wallet, inputMint: WSOL_MINT, amount: "1000000000" });
+    now += 45 + GRACE_SECONDS + 1;
+    await watchOnce({ cfg: cfg(), db, chain, swaps, now: () => now });
+    const r = await db.query<{ status: string }>("SELECT status FROM quotes");
+    expect(r.rows.map((x) => x.status)).toEqual(["expired"]);
   });
 });
 
-describe("receipts and stats need the database", () => {
-  test("without a database the procedures say so", async () => {
-    expect(await code(caller({ db: null }).stats.summary())).toBe("NO_DATABASE");
+describe("HTTP: health and Solana Pay", () => {
+  let server: Server;
+  let base: string;
+  afterEach(() => server?.close());
+  const start = async (over: Partial<Ctx> = {}) => {
+    const { ip: _ip, ...deps } = ctx(over);
+    server = createApp(deps).listen(0);
+    await new Promise((r) => server.once("listening", r));
+    base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  };
+
+  test("health: commit, cluster, and no programs", async () => {
+    await start();
+    const h = await (await fetch(`${base}/health`)).json();
+    expect(h).toMatchObject({ status: "ok", commit: "abc123", cluster: "mainnet-beta", programs: "none", database: true });
   });
 
-  test("empty history and zeroed stats on a fresh database", async () => {
-    expect(await caller().receipt.history({})).toEqual({ items: [], nextCursor: null });
-    const s = await caller().stats.summary();
-    expect(s).toMatchObject({ payments: 0, routedUsd: "0.00", safeSettleRate: 0 });
-    expect(await code(caller().receipt.history({ cursor: "nope" }))).toBe("BAD_INPUT");
+  test("transaction request: GET label, POST unsigned transaction for the scanning wallet", async () => {
+    await setProfile();
+    await start();
+    const get = await fetch(`${base}/pay/studio`);
+    expect(get.headers.get("access-control-allow-origin")).toBe("*");
+    expect(await get.json()).toMatchObject({ label: "Pay studio with Aliquot" });
+
+    const post = await fetch(`${base}/pay/studio?mint=${MIX_TOKENS.USDC.mint}&amount=12.5`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ account: bob.wallet }),
+    });
+    const body = await post.json();
+    expect(post.status).toBe(200);
+    expect(body.message).toBe("Paying studio: 50% SOL, 30% USDC, 20% USDT");
+    expect(decodeTx(body.transaction).feePayer).toBe(bob.wallet);
+    const saved = await db.query<{ amount_in: string }>("SELECT amount_in FROM quotes");
+    expect(saved.rows[0]!.amount_in).toBe("12500000");
+  });
+
+  test("transaction request errors carry a message wallets can show", async () => {
+    await setProfile();
+    await start();
+    const r = await fetch(`${base}/pay/nobody?amount=1`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ account: bob.wallet }) });
+    expect(r.status).toBe(404);
+    expect((await r.json()).message).toBe("No Aliquot profile uses that name.");
+    const bad = await fetch(`${base}/pay/studio?amount=1.5e3`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ account: bob.wallet }) });
+    expect((await bad.json()).error).toBe("BAD_INPUT");
+  });
+});
+
+describe("HTTP: browser RPC relay", () => {
+  let server: Server;
+  let upstream: ReturnType<typeof Bun.serve>;
+  const seen: { method: string }[] = [];
+  afterEach(() => {
+    server?.close();
+    upstream?.stop(true);
+  });
+  const start = async () => {
+    upstream = Bun.serve({
+      port: 0,
+      fetch: async (req) => {
+        const body = (await req.json()) as { id: number; method: string };
+        seen.push(body);
+        return Response.json({ jsonrpc: "2.0", id: body.id, result: { value: 42 } });
+      },
+    });
+    const { ip: _ip, ...deps } = ctx({ cfg: cfg({ SOLANA_RPC_URL: `http://127.0.0.1:${upstream.port}` }) });
+    server = createApp(deps).listen(0);
+    await new Promise((r) => server.once("listening", r));
+    return `http://127.0.0.1:${(server.address() as { port: number }).port}/rpc`;
+  };
+  const call = (url: string, body: unknown) =>
+    fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+  test("relays the methods the web app uses", async () => {
+    const url = await start();
+    const r = await call(url, { jsonrpc: "2.0", id: 7, method: "getBalance", params: [bob.wallet] });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ jsonrpc: "2.0", id: 7, result: { value: 42 } });
+    expect(seen.at(-1)!.method).toBe("getBalance");
+    // every method the web app calls (src/Pay.tsx, src/txcheck.ts, src/Network.tsx, src/wallet.tsx) must pass
+    for (const method of ["getTokenAccountsByOwner", "getMultipleAccounts", "simulateTransaction", "getSlot", "sendTransaction"])
+      expect((await call(url, { jsonrpc: "2.0", id: 1, method, params: [] })).status).toBe(200);
+  });
+
+  test("refuses other methods and batches without calling upstream", async () => {
+    const url = await start();
+    const before = seen.length;
+    const r = await call(url, { jsonrpc: "2.0", id: 1, method: "getProgramAccounts", params: [] });
+    expect(r.status).toBe(403);
+    expect((await r.json()).error.code).toBe(-32601);
+    const batch = await call(url, [{ jsonrpc: "2.0", id: 1, method: "getBalance", params: [] }]);
+    expect(batch.status).toBe(400);
+    expect(seen.length).toBe(before);
+  });
+
+  test("rate limited per client", async () => {
+    const url = await start();
+    let last = 0;
+    for (let i = 0; i < 121; i++) last = (await call(url, { jsonrpc: "2.0", id: i, method: "getSlot", params: [] })).status;
+    expect(last).toBe(429);
+  });
+});
+
+describe("stale quotes", () => {
+  test("PRICE_MOVED in simulation: one automatic re-quote, then the error", async () => {
+    await setProfile();
+    let sims = 0;
+    const orig = chain.simulate.bind(chain);
+    chain.simulate = async (tx) => (++sims === 1 ? { err: { InstructionError: [6, { Custom: 6001 }] }, unitsConsumed: 1, logs: ["Program JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4 failed: custom program error: 0x1771"] } : orig(tx));
+    const q = await caller().quote({ to: "studio", payer: bob.wallet, inputMint: WSOL_MINT, amount: "1000000000" });
+    expect(sims).toBe(2);
+    expect(q.quoteId).toMatch(/^[0-9a-f]{32}$/);
+    chain.simulate = async () => ({ err: { InstructionError: [6, { Custom: 6001 }] }, unitsConsumed: 1, logs: ["Program JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4 failed: custom program error: 0x1771"] });
+    expect(await code(caller().quote({ to: "studio", payer: bob.wallet, inputMint: WSOL_MINT, amount: "1000000000" }))).toBe("PRICE_MOVED");
   });
 });
