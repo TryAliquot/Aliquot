@@ -535,14 +535,14 @@ export function Landing() {
       <main>
         <section className="frame hero">
           <div className="heroCopy">
-            <Label>Elysium · Receive-mix preview</Label>
+            <Label>Solana · Receive-mix payments</Label>
             <h1>
-              Get paid <span className="tagGlyph liquidRim">@</span> your tag.{" "}
+              Get paid <span className="tagGlyph liquidRim">@</span> your name.{" "}
               <em>Your wallet chooses how each payment is divided.</em>
             </h1>
             <div className="actions">
               <a className="paleBtn" href="/dashboard#pay">
-                <img src="/assets/mix.png" alt="" /> Try a payment
+                <img src="/assets/mix.png" alt="" /> Make a payment
               </a>
               <a className="inkBtn liquidRim" href="/dashboard">
                 Open dashboard
@@ -554,7 +554,7 @@ export function Landing() {
             <a
               className="heroPreviewHit"
               href="/dashboard"
-              aria-label="Explore the example Aliquot settlement dashboard"
+              aria-label="Open the Aliquot dashboard"
             >
               <span className="heroScreen">
                 <img
@@ -568,11 +568,11 @@ export function Landing() {
           </div>
           <div className="assetRail" aria-label="Product concepts">
             {[
-              [CircleDollarSign, "USDC"],
+              [CircleDollarSign, "SOL · USDC · USDT"],
               [Layers3, "Receive-mix"],
-              [Network, "Elysium"],
-              [Route, "TagRouter"],
-              [ShieldCheck, "PriceGuard"],
+              [Network, "Solana"],
+              [Route, "Jupiter routes"],
+              [ShieldCheck, "No custom program"],
             ].map(([icon, t]) => {
               const Icon = icon as typeof Route;
               return (
@@ -589,16 +589,16 @@ export function Landing() {
         <How />
         <StudyBand />
         <section className="frame section fee">
-          <Label>Conversion fees</Label>
+          <Label>Costs</Label>
           <h2>
             Keep what already matches. <em>Convert the rest.</em>
           </h2>
           <div className="feeGrid">
             {[
               ["0 bps", "Same-asset transfer"],
-              ["25 bps", "Proposed conversion fee"],
-              ["50 bps", "Proposed contract ceiling"],
-              ["0 bps", "Fallback leg"],
+              ["0 bps", "Aliquot fee by default"],
+              ["≈0.002 SOL", "Once per new token account"],
+              ["$0", "Lost when a payment reverts"],
             ].map(([n, s]) => (
               <div key={s}>
                 <strong>{n}</strong>
