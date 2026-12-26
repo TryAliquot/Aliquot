@@ -1,10 +1,27 @@
-import express, { type Express } from "express";
+import express, { type Express, type Response } from "express";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
+import { isAddress, type Address } from "@solana/kit";
 import { appRouter } from "../trpc/router";
 import type { Ctx } from "../trpc/trpc";
+import { createQuote, PayError, resolveRecipient } from "../pay";
+import { toBaseUnits, WSOL_MINT } from "../solana/tokens";
 import { log } from "./log";
+import { rateLimiter } from "./rateLimit";
+
+/** What the web app calls on Solana: balances, its pre-sign simulation, the network slot, and a signed-tx relay. */
+export const RPC_RELAY_METHODS = new Set([
+  "getBalance",
+  "getTokenAccountsByOwner",
+  "getMultipleAccounts",
+  "simulateTransaction",
+  "getSlot",
+  "getLatestBlockhash",
+  "sendTransaction",
+]);
+export const RPC_RELAY_PER_MINUTE = 120;
 
 export type AppDeps = Omit<Ctx, "ip">;
+export const VERSION = "0.2.0";
 
 export function createApp(deps: AppDeps): Express {
   const app = express();
@@ -22,7 +39,7 @@ export function createApp(deps: AppDeps): Express {
       log("http_request", {
         id,
         method: req.method,
-        path: req.path, // no query string: inputs can carry wallet addresses
+        path: req.path.startsWith("/pay/") ? "/pay/:to" : req.path, // no handles, wallets or query strings in logs
         status: res.statusCode,
         ms: Math.round(performance.now() - started),
       }),
