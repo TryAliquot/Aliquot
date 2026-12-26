@@ -1,280 +1,230 @@
-import type { Address, Hex } from "viem";
 import type { Db, Queryable } from "../db";
-import type { Leg } from "../chain/reader";
+import type { MixLeg, SignedProfile } from "../profile";
+import type { PlannedLeg } from "../solana/build";
+import type { DeliveredLeg } from "../solana/verify";
+import type { Address } from "@solana/kit";
 
-const lc = (s: string) => s.toLowerCase();
+const json = (v: unknown) => JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x));
+const parse = <T>(v: unknown): T => (typeof v === "string" ? JSON.parse(v) : v) as T;
+const iso = (d: Date | string) => new Date(d).toISOString();
 
-export type ReceiptLegRow = {
-  logIndex: number;
+// ---------- profiles ----------
+
+type ProfileRow = { wallet: string; handle: string; legs: unknown; slippage_bps: number; version: number; issued_at: Date | string; signature: string };
+const toProfile = (r: ProfileRow): SignedProfile => ({
+  wallet: r.wallet as Address,
+  handle: r.handle,
+  legs: parse<MixLeg[]>(r.legs),
+  slippageBps: r.slippage_bps,
+  version: r.version,
+  issuedAt: iso(r.issued_at),
+  signature: r.signature,
+});
+
+export async function profileByHandle(q: Queryable, handle: string): Promise<SignedProfile | null> {
+  const r = await q.query<ProfileRow>("SELECT * FROM profiles WHERE handle = $1", [handle]);
+  return r.rows[0] ? toProfile(r.rows[0]) : null;
+}
+
+export async function profileByWallet(q: Queryable, wallet: string): Promise<SignedProfile | null> {
+  const r = await q.query<ProfileRow>("SELECT * FROM profiles WHERE wallet = $1", [wallet]);
+  return r.rows[0] ? toProfile(r.rows[0]) : null;
+}
+
+export type SaveResult = "saved" | "HANDLE_TAKEN" | "STALE_VERSION";
+
+/** Insert or replace a wallet's profile. Versions only go up, so an old signed message cannot be replayed. */
+export async function saveProfile(db: Db, p: SignedProfile): Promise<SaveResult> {
+  return db.tx(async (q) => {
+    await q.query("SELECT pg_advisory_xact_lock(hashtext('aliquot:profiles'))");
+    const owner = await q.query<{ wallet: string }>("SELECT wallet FROM profiles WHERE handle = $1", [p.handle]);
+    if (owner.rows[0] && owner.rows[0].wallet !== p.wallet) return "HANDLE_TAKEN";
+    const current = await q.query<{ version: number }>("SELECT version FROM profiles WHERE wallet = $1", [p.wallet]);
+    if (current.rows[0] && current.rows[0].version >= p.version) return "STALE_VERSION";
+    await q.query(
+      `INSERT INTO profiles (wallet, handle, legs, slippage_bps, version, issued_at, signature)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)
+       ON CONFLICT (wallet) DO UPDATE SET handle = EXCLUDED.handle, legs = EXCLUDED.legs,
+         slippage_bps = EXCLUDED.slippage_bps, version = EXCLUDED.version, issued_at = EXCLUDED.issued_at,
+         signature = EXCLUDED.signature, updated_at = now()`,
+      [p.wallet, p.handle, json(p.legs), p.slippageBps, p.version, p.issuedAt, p.signature],
+    );
+    return "saved";
+  });
+}
+
+// ---------- quotes ----------
+
+export type QuoteRow = {
+  id: string;
+  handle: string | null;
   recipient: Address;
-  asset: Address;
-  amount: bigint;
-  rung: number;
-  feePaid: bigint;
-  refPriceX18: bigint;
-  intendedAsset: Address | null;
-  noticeReason: number | null;
-};
-export type ReceiptRow = {
-  receiptId: Hex;
-  router: Address;
   payer: Address;
-  tagHash: Hex;
-  linkId: Hex;
-  tokenIn: Address;
+  inputMint: Address;
   amountIn: bigint;
-  valueUsdc: bigint;
-  memoHash: Hex;
-  txHash: Hex;
-  block: bigint;
-  blockHash: Hex;
-  ts: number;
-  legs: ReceiptLegRow[];
+  fee: bigint;
+  legs: PlannedLeg[];
+  valueUsdMicro: bigint | null;
+  status: "pending" | "settled" | "expired";
+  expiresAt: number; // unix seconds
 };
+
+export async function saveQuote(q: Queryable, v: Omit<QuoteRow, "status">) {
+  await q.query(
+    `INSERT INTO quotes (id, handle, recipient, payer, input_mint, amount_in, fee, legs, value_usd_micro, expires_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,to_timestamp($10))`,
+    [v.id, v.handle, v.recipient, v.payer, v.inputMint, v.amountIn.toString(), v.fee.toString(), json(v.legs), v.valueUsdMicro?.toString() ?? null, v.expiresAt],
+  );
+}
+
+type QuoteDbRow = { id: string; handle: string | null; recipient: string; payer: string; input_mint: string; amount_in: string; fee: string; legs: unknown; value_usd_micro: string | null; status: QuoteRow["status"]; expires_at: Date | string };
+const toQuote = (r: QuoteDbRow): QuoteRow => ({
+  id: r.id,
+  handle: r.handle,
+  recipient: r.recipient as Address,
+  payer: r.payer as Address,
+  inputMint: r.input_mint as Address,
+  amountIn: BigInt(r.amount_in),
+  fee: BigInt(r.fee),
+  legs: parse<(Omit<PlannedLeg, "amountIn" | "expectedOut" | "minOut"> & { amountIn: string; expectedOut: string; minOut: string })[]>(r.legs).map((l) => ({
+    ...l,
+    amountIn: BigInt(l.amountIn),
+    expectedOut: BigInt(l.expectedOut),
+    minOut: BigInt(l.minOut),
+  })),
+  valueUsdMicro: r.value_usd_micro == null ? null : BigInt(r.value_usd_micro),
+  status: r.status,
+  expiresAt: Math.floor(new Date(r.expires_at).getTime() / 1000),
+});
+
+export async function getQuote(q: Queryable, id: string): Promise<QuoteRow | null> {
+  const r = await q.query<QuoteDbRow>("SELECT * FROM quotes WHERE id = $1", [id]);
+  return r.rows[0] ? toQuote(r.rows[0]) : null;
+}
+
+/** Quotes that might still land: pending and not long past their blockhash lifetime. */
+export async function watchableQuotes(q: Queryable, nowSec: number, graceSec: number): Promise<QuoteRow[]> {
+  const r = await q.query<QuoteDbRow>(
+    "SELECT * FROM quotes WHERE status = 'pending' AND expires_at > to_timestamp($1) ORDER BY created_at LIMIT 200",
+    [nowSec - graceSec],
+  );
+  return r.rows.map(toQuote);
+}
+
+export async function expireQuotes(q: Queryable, beforeSec: number) {
+  await q.query("UPDATE quotes SET status = 'expired' WHERE status = 'pending' AND expires_at < to_timestamp($1)", [beforeSec]);
+}
+
+// ---------- receipts ----------
 
 export type ReceiptView = {
-  receiptId: Hex;
-  payer: Hex;
-  tagHash: Hex;
-  tokenIn: Hex;
+  signature: string;
+  quoteId: string;
+  payer: string;
+  recipient: string;
+  handle: string | null;
+  inputMint: string;
   amountIn: string;
-  valueUsdc: string;
-  txHash: Hex;
-  block: string;
-  ts: number;
+  fee: string;
+  valueUsdMicro: string | null;
+  legs: { token: string; minOut: string; delivered: string }[];
+  verified: boolean;
+  slot: number;
+  blockTime: number;
   finalized: boolean;
-  legs: {
-    recipient: Hex;
-    asset: Hex;
-    amount: string;
-    rung: number;
-    feePaid: string;
-    refPriceX18: string;
-    intendedAsset: Hex | null;
-    noticeReason: number | null;
-  }[];
 };
 
-/** Idempotent: re-indexing the same block range writes the same rows. */
-export async function upsertReceipt(q: Queryable, r: ReceiptRow): Promise<void> {
-  const fee = r.legs.reduce((s, l) => s + l.feePaid, 0n);
-  await q.query(
-    `INSERT INTO receipts (receipt_id, router, payer, tag_hash, link_id, token_in, amount_in, value_usdc, memo_hash,
-       fee_total, tx_hash, block, block_hash, ts)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,to_timestamp($14))
-     ON CONFLICT (receipt_id) DO UPDATE SET block = EXCLUDED.block, block_hash = EXCLUDED.block_hash,
-       tx_hash = EXCLUDED.tx_hash, fee_total = EXCLUDED.fee_total`,
-    [
-      lc(r.receiptId), lc(r.router), lc(r.payer), lc(r.tagHash), lc(r.linkId), lc(r.tokenIn), r.amountIn.toString(),
-      r.valueUsdc.toString(), lc(r.memoHash), fee.toString(), lc(r.txHash), r.block.toString(), lc(r.blockHash), r.ts,
-    ],
-  );
-  for (const l of r.legs) {
+/** Records a settled quote. Idempotent: confirming the same signature twice writes one row. */
+export async function saveReceipt(
+  db: Db,
+  quote: QuoteRow,
+  r: { signature: string; legs: DeliveredLeg[]; verified: boolean; slot: number; blockTime: number },
+): Promise<void> {
+  await db.tx(async (q) => {
     await q.query(
-      `INSERT INTO receipt_legs (receipt_id, log_index, recipient, asset, amount, rung, fee_paid, ref_price_x18,
-         intended_asset, notice_reason)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-       ON CONFLICT (receipt_id, log_index) DO NOTHING`,
+      `INSERT INTO receipts (signature, quote_id, payer, recipient, handle, input_mint, amount_in, fee, value_usd_micro,
+         legs, verified, slot, block_time)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,to_timestamp($13))
+       ON CONFLICT DO NOTHING`,
       [
-        lc(r.receiptId), l.logIndex, lc(l.recipient), lc(l.asset), l.amount.toString(), l.rung, l.feePaid.toString(),
-        l.refPriceX18.toString(), l.intendedAsset ? lc(l.intendedAsset) : null, l.noticeReason,
+        r.signature, quote.id, quote.payer, quote.recipient, quote.handle, quote.inputMint, quote.amountIn.toString(),
+        quote.fee.toString(), quote.valueUsdMicro?.toString() ?? null, json(r.legs), r.verified, r.slot, r.blockTime,
       ],
     );
-  }
+    await q.query("UPDATE quotes SET status = 'settled' WHERE id = $1", [quote.id]);
+  });
 }
 
-type ReceiptDbRow = {
-  receipt_id: string;
-  payer: string;
-  tag_hash: string;
-  token_in: string;
-  amount_in: string;
-  value_usdc: string;
-  tx_hash: string;
-  block: string;
-  ts: Date | string;
-  finalized: boolean;
+type ReceiptRow = {
+  signature: string; quote_id: string; payer: string; recipient: string; handle: string | null; input_mint: string;
+  amount_in: string; fee: string; value_usd_micro: string | null; legs: unknown; verified: boolean; slot: string;
+  block_time: Date | string; finalized: boolean;
 };
-type LegDbRow = {
-  receipt_id: string;
-  recipient: string;
-  asset: string;
-  amount: string;
-  rung: number;
-  fee_paid: string;
-  ref_price_x18: string;
-  intended_asset: string | null;
-  notice_reason: number | null;
-};
+const toReceipt = (r: ReceiptRow): ReceiptView => ({
+  signature: r.signature,
+  quoteId: r.quote_id,
+  payer: r.payer,
+  recipient: r.recipient,
+  handle: r.handle,
+  inputMint: r.input_mint,
+  amountIn: String(r.amount_in),
+  fee: String(r.fee),
+  valueUsdMicro: r.value_usd_micro == null ? null : String(r.value_usd_micro),
+  legs: parse(r.legs),
+  verified: r.verified,
+  slot: Number(r.slot),
+  blockTime: Math.floor(new Date(r.block_time).getTime() / 1000),
+  finalized: r.finalized,
+});
 
-async function withLegs(q: Queryable, rows: ReceiptDbRow[]): Promise<ReceiptView[]> {
-  if (rows.length === 0) return [];
-  const legs = await q.query<LegDbRow>(
-    "SELECT * FROM receipt_legs WHERE receipt_id = ANY($1) ORDER BY receipt_id, log_index",
-    [rows.map((r) => r.receipt_id)],
-  );
-  return rows.map((r) => ({
-    receiptId: r.receipt_id.trim() as Hex,
-    payer: r.payer as Hex,
-    tagHash: r.tag_hash as Hex,
-    tokenIn: r.token_in as Hex,
-    amountIn: String(r.amount_in),
-    valueUsdc: String(r.value_usdc),
-    txHash: r.tx_hash as Hex,
-    block: String(r.block),
-    ts: Math.floor(new Date(r.ts).getTime() / 1000),
-    finalized: r.finalized,
-    legs: legs.rows
-      .filter((l) => l.receipt_id === r.receipt_id)
-      .map((l) => ({
-        recipient: l.recipient as Hex,
-        asset: l.asset as Hex,
-        amount: String(l.amount),
-        rung: l.rung,
-        feePaid: String(l.fee_paid),
-        refPriceX18: String(l.ref_price_x18),
-        intendedAsset: (l.intended_asset as Hex | null) ?? null,
-        noticeReason: l.notice_reason,
-      })),
-  }));
+export async function receiptBySignature(q: Queryable, sig: string): Promise<ReceiptView | null> {
+  const r = await q.query<ReceiptRow>("SELECT * FROM receipts WHERE signature = $1", [sig]);
+  return r.rows[0] ? toReceipt(r.rows[0]) : null;
 }
 
-export async function receiptById(q: Queryable, id: Hex): Promise<ReceiptView | null> {
-  const r = await q.query<ReceiptDbRow>("SELECT * FROM receipts WHERE receipt_id = $1", [lc(id)]);
-  return (await withLegs(q, r.rows))[0] ?? null;
+export async function receiptByQuote(q: Queryable, id: string): Promise<ReceiptView | null> {
+  const r = await q.query<ReceiptRow>("SELECT * FROM receipts WHERE quote_id = $1", [id]);
+  return r.rows[0] ? toReceipt(r.rows[0]) : null;
 }
 
-export type HistoryFilter = { payer?: Address; recipient?: Address; tagHash?: Hex; cursor?: string; limit: number };
+export type HistoryFilter = { wallet: string; role: "any" | "payer" | "recipient"; cursor?: string; limit: number };
 
-/** Newest first. The cursor is the opaque "<block>:<receiptId>" of the last item returned. */
+/** Newest first. The cursor is "<slot>:<signature>" of the last item returned. */
 export async function receiptHistory(q: Queryable, f: HistoryFilter): Promise<{ items: ReceiptView[]; nextCursor: string | null }> {
-  const where: string[] = [];
-  const args: unknown[] = [];
-  const add = (sql: string, v: unknown) => {
-    args.push(v);
-    where.push(sql.replace("?", `$${args.length}`));
-  };
-  if (f.payer) add("payer = ?", lc(f.payer));
-  if (f.tagHash) add("tag_hash = ?", lc(f.tagHash));
-  if (f.recipient) add("receipt_id IN (SELECT receipt_id FROM receipt_legs WHERE recipient = ?)", lc(f.recipient));
+  const args: unknown[] = [f.wallet];
+  const who = f.role === "payer" ? "payer = $1" : f.role === "recipient" ? "recipient = $1" : "(payer = $1 OR recipient = $1)";
+  let cursor = "";
   if (f.cursor) {
-    const [b, id] = f.cursor.split(":");
-    if (!b || !id || !/^\d+$/.test(b) || !/^0x[0-9a-f]{64}$/.test(id)) throw new Error("bad cursor");
-    args.push(b, id);
-    where.push(`(block, receipt_id) < ($${args.length - 1}::bigint, $${args.length})`);
+    const m = /^(\d{1,20}):([1-9A-HJ-NP-Za-km-z]{64,90})$/.exec(f.cursor);
+    if (!m) throw new RangeError("bad cursor");
+    args.push(m[1], m[2]);
+    cursor = ` AND (slot, signature) < ($2::bigint, $3)`;
   }
   args.push(f.limit + 1);
-  const rows = await q.query<ReceiptDbRow>(
-    `SELECT * FROM receipts ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
-     ORDER BY block DESC, receipt_id DESC LIMIT $${args.length}`,
+  const r = await q.query<ReceiptRow>(
+    `SELECT * FROM receipts WHERE ${who}${cursor} ORDER BY slot DESC, signature DESC LIMIT $${args.length}`,
     args,
   );
-  const page = rows.rows.slice(0, f.limit);
+  const page = r.rows.slice(0, f.limit);
   const last = page[page.length - 1];
-  const nextCursor = rows.rows.length > f.limit && last ? `${last.block}:${last.receipt_id}` : null;
-  return { items: await withLegs(q, page), nextCursor };
+  return { items: page.map(toReceipt), nextCursor: r.rows.length > f.limit && last ? `${last.slot}:${last.signature}` : null };
 }
 
-/** Removes everything indexed from `block` upward (a reorg or a changed block hash). Legs cascade. */
-export async function deleteFromBlock(q: Queryable, block: bigint): Promise<void> {
-  await q.query("DELETE FROM receipts WHERE block >= $1", [block.toString()]);
-  await q.query("DELETE FROM mixes WHERE updated_block >= $1", [block.toString()]);
-  await q.query("DELETE FROM bindings WHERE bound_block >= $1", [block.toString()]);
+export async function unfinalizedReceipts(q: Queryable, limit: number): Promise<string[]> {
+  const r = await q.query<{ signature: string }>("SELECT signature FROM receipts WHERE NOT finalized ORDER BY slot LIMIT $1", [limit]);
+  return r.rows.map((x) => x.signature);
 }
 
-export async function markFinalized(q: Queryable, upTo: bigint): Promise<void> {
-  await q.query("UPDATE receipts SET finalized = true WHERE block <= $1 AND NOT finalized", [upTo.toString()]);
-}
-
-export async function upsertMix(q: Queryable, wallet: Address, legs: Leg[], mixHash: Hex | null, block: bigint) {
-  await q.query(
-    `INSERT INTO mixes (wallet, legs, mix_hash, is_default, updated_block) VALUES ($1,$2,$3,$4,$5)
-     ON CONFLICT (wallet) DO UPDATE SET legs = EXCLUDED.legs, mix_hash = EXCLUDED.mix_hash,
-       is_default = EXCLUDED.is_default, updated_block = EXCLUDED.updated_block, updated_at = now()
-     WHERE mixes.updated_block <= EXCLUDED.updated_block`,
-    [lc(wallet), JSON.stringify(legs), mixHash ? lc(mixHash) : null, legs.length === 0, block.toString()],
-  );
-}
-
-export async function upsertBinding(
-  q: Queryable,
-  b: { tagHash: Hex; registryId: Hex; node: Hex; destination: Address | null; binder: Address | null; block: bigint },
-) {
-  await q.query(
-    `INSERT INTO bindings (tag_hash, registry_id, node, destination, binder, bound_block, valid)
-     VALUES ($1,$2,$3,$4,$5,$6,$7)
-     ON CONFLICT (tag_hash) DO UPDATE SET destination = EXCLUDED.destination, binder = EXCLUDED.binder,
-       bound_block = EXCLUDED.bound_block, valid = EXCLUDED.valid, checked_at = now()
-     WHERE bindings.bound_block <= EXCLUDED.bound_block`,
-    [
-      lc(b.tagHash), lc(b.registryId), lc(b.node), b.destination ? lc(b.destination) : null,
-      b.binder ? lc(b.binder) : null, b.block.toString(), b.destination !== null,
-    ],
-  );
-}
-
-export async function getCursor(q: Queryable, contract: Address): Promise<{ block: bigint; hash: Hex } | null> {
-  const r = await q.query<{ last_block: string; last_block_hash: string }>(
-    "SELECT last_block, last_block_hash FROM indexer_cursor WHERE contract = $1",
-    [lc(contract)],
-  );
-  const row = r.rows[0];
-  return row ? { block: BigInt(row.last_block), hash: row.last_block_hash as Hex } : null;
-}
-
-export async function setCursor(q: Queryable, contract: Address, block: bigint, hash: Hex) {
-  await q.query(
-    `INSERT INTO indexer_cursor (contract, last_block, last_block_hash) VALUES ($1,$2,$3)
-     ON CONFLICT (contract) DO UPDATE SET last_block = EXCLUDED.last_block, last_block_hash = EXCLUDED.last_block_hash,
-       updated_at = now()`,
-    [lc(contract), block.toString(), lc(hash)],
-  );
-}
-
-export async function insertGuardSample(q: Queryable, asset: Address, ok: boolean, reason: string, px: bigint) {
-  await q.query("INSERT INTO guard_samples (asset, ok, reason, ref_price_x18) VALUES ($1,$2,$3,$4)", [
-    lc(asset), ok, reason, px.toString(),
-  ]);
-}
-
-export async function saveQuote(
-  q: Queryable,
-  v: { id: string; tagHash: Hex | null; destination: Address; tokenIn: Address; amountIn: bigint; params: unknown;
-       paramsHash: Hex; sources: unknown; expiresAt: number },
-) {
-  await q.query(
-    `INSERT INTO quotes (id, tag_hash, destination, token_in, amount_in, params, params_hash, sources, expires_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,to_timestamp($9))`,
-    [
-      v.id, v.tagHash ? lc(v.tagHash) : null, lc(v.destination), lc(v.tokenIn), v.amountIn.toString(),
-      JSON.stringify(v.params), lc(v.paramsHash), JSON.stringify(v.sources), v.expiresAt,
-    ],
-  );
-}
-
-export async function getQuote(q: Queryable, id: string) {
-  const r = await q.query<{ params: unknown; params_hash: string; expires_at: Date | string; token_in: string }>(
-    "SELECT params, params_hash, expires_at, token_in FROM quotes WHERE id = $1",
-    [id],
-  );
-  const row = r.rows[0];
-  if (!row) return null;
-  const params = typeof row.params === "string" ? JSON.parse(row.params) : row.params;
-  return { params, paramsHash: row.params_hash as Hex, expiresAt: Math.floor(new Date(row.expires_at).getTime() / 1000) };
+export async function markFinalized(q: Queryable, sigs: string[]) {
+  if (sigs.length) await q.query("UPDATE receipts SET finalized = true WHERE signature = ANY($1)", [sigs]);
 }
 
 export async function statsSummary(q: Queryable) {
-  const r = await q.query<{ wallets: number; non_default: number; payments: number; converted: string | null; routed: string | null; safe: number }>(
-    `SELECT
-       (SELECT count(*)::int FROM mixes) AS wallets,
-       (SELECT count(*)::int FROM mixes WHERE NOT is_default) AS non_default,
-       (SELECT count(*)::int FROM receipts) AS payments,
-       (SELECT coalesce(sum(value_usdc), 0)::text FROM receipts) AS routed,
-       (SELECT coalesce(sum(value_usdc), 0)::text FROM receipts r
-          WHERE EXISTS (SELECT 1 FROM receipt_legs l WHERE l.receipt_id = r.receipt_id AND l.rung = 1)) AS converted,
-       (SELECT CASE WHEN count(*) = 0 THEN 0
-          ELSE (count(*) FILTER (WHERE rung IN (2,3)))::float / count(*) END
-        FROM receipt_legs WHERE rung <> 0) AS safe`,
+  const r = await q.query<{ profiles: number; payments: number; verified: number; volume_usd_micro: string }>(
+    `SELECT (SELECT count(*)::int FROM profiles) AS profiles,
+            (SELECT count(*)::int FROM receipts) AS payments,
+            (SELECT count(*)::int FROM receipts WHERE verified) AS verified,
+            (SELECT coalesce(sum(value_usd_micro), 0)::text FROM receipts) AS volume_usd_micro`,
   );
   return r.rows[0]!;
 }
