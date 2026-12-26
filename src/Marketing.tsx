@@ -110,10 +110,11 @@ export function Nav() {
             useCases.map((c, i) => [c[0], "/#use-" + i]),
           )}
           <a href="/case-study">Case study</a>
-          <a href="/#roadmap" onClick={() => setMenu(false)}>
+          <a href="/roadmap" onClick={() => setMenu(false)}>
             Roadmap
           </a>
           {group("Resources", [
+            ["Whitepaper", "/whitepaper"],
             ["Protocol guide", "/guide"],
             ["How it works", "/#how-it-works"],
             ["FAQ", "/#faq"],
@@ -145,12 +146,12 @@ export function Footer() {
           <h2>What should your next payment look like?</h2>
           <div>
             <p>
-              Set a receive-mix, preview a payment and inspect the receipt in
-              the example workspace.
+              Pick a name, choose your mix of SOL, USDC and USDT, and share
+              one link. Every payment arrives split your way.
             </p>
             <div className="actions">
-              <a className="metalBtn liquidRim" href="/dashboard#mix">
-                Try your mix <ArrowUpRight size={14} />
+              <a className="metalBtn liquidRim" href="/dashboard#receive">
+                Create your pay link <ArrowUpRight size={14} />
               </a>
               <a className="plainCta" href="/guide">
                 Protocol guide <ArrowRight size={13} />
@@ -161,7 +162,7 @@ export function Footer() {
         <div className="footerCols">
           <div>
             <Brand />
-            <p>Recipient-set payments on Elysium.</p>
+            <p>Recipient-set payments on Solana.</p>
           </div>
           {[
             [
@@ -172,15 +173,17 @@ export function Footer() {
             ],
             [
               "Resources",
+              ["Whitepaper", "/whitepaper"],
+              ["Roadmap", "/roadmap"],
               ["Case study", "/case-study"],
-              ["Roadmap", "/#roadmap"],
               ["Protocol guide", "/guide"],
             ],
             [
               "Workspace",
               ["Dashboard", "/dashboard"],
-              ["Receive-mix", "/dashboard#mix"],
-              ["Receipts", "/dashboard#receipts"],
+              ["Get paid", "/dashboard#receive"],
+              ["Pay", "/dashboard#pay"],
+              ["Payments", "/dashboard#receipts"],
             ],
           ].map(([h, ...links]) => (
             <div key={String(h)}>
@@ -204,7 +207,7 @@ export function Footer() {
     </footer>
   );
 }
-const featureLinks = ["mix", "receipts", "pay", "binding"];
+const featureLinks = ["receive", "receipts", "pay", "receive"];
 function FeatureArt({ i }: { i: number }) {
   if (i > 1) return <CapabilityDemo binding={i === 3} />;
   return (
