@@ -1,128 +1,50 @@
--- Aliquot v1.0 cache and history (brief §4). The chain is the source of truth; every row can be rebuilt from events.
--- Phase 2 and 3 tables (splits, links, rosters, pay-ins, relay jobs, screening) arrive with those milestones.
+-- Aliquot on Solana. No program of ours: profiles live here, signed by their wallets; receipts are checked against
+-- confirmed transactions. Amounts are base units (numeric, never float).
 
-CREATE TABLE assets (
-  address               char(42) PRIMARY KEY,
-  symbol                text NOT NULL,
-  decimals              integer NOT NULL,
-  status                text NOT NULL,
-  max_leg_usdc          numeric(78,0) NOT NULL,
-  default_slippage_bps  integer NOT NULL,
-  price_route           char(66) NOT NULL,
-  active_at             timestamptz,
-  updated_at            timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE TABLE guard_samples (
-  asset          char(42) NOT NULL,
-  ok             boolean NOT NULL,
-  reason         text NOT NULL,
-  ref_price_x18  numeric(78,0) NOT NULL,
-  sampled_at     timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX guard_samples_asset_time ON guard_samples (asset, sampled_at DESC);
-
-CREATE TABLE depth_samples (
-  asset           char(42) NOT NULL,
-  pool            char(42) NOT NULL,
-  liquidity_usd   numeric(20,2) NOT NULL,
-  volume_24h_usd  numeric(20,2),
-  sampled_at      timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX depth_samples_asset_time ON depth_samples (asset, sampled_at DESC);
-
-CREATE TABLE mixes (
-  wallet         char(42) PRIMARY KEY,
-  legs           jsonb NOT NULL,
-  mix_hash       char(66),
-  is_default     boolean NOT NULL,
-  updated_block  bigint NOT NULL,
-  updated_at     timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE TABLE bindings (
-  tag_hash     char(66) PRIMARY KEY,
-  registry_id  char(66) NOT NULL,
-  node         char(66) NOT NULL,
-  destination  char(42),
-  binder       char(42),
-  bound_block  bigint NOT NULL,
-  valid        boolean NOT NULL,
-  checked_at   timestamptz NOT NULL DEFAULT now()
+CREATE TABLE profiles (
+  wallet        text PRIMARY KEY,
+  handle        text NOT NULL UNIQUE,
+  legs          jsonb NOT NULL,          -- [{ "token": "SOL" | "USDC" | "USDT", "bps": int }]
+  slippage_bps  integer NOT NULL CHECK (slippage_bps BETWEEN 10 AND 300),
+  version       integer NOT NULL CHECK (version >= 1),
+  issued_at     timestamptz NOT NULL,
+  signature     text NOT NULL,           -- base58 ed25519 over the canonical profile message
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  updated_at    timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE quotes (
-  id           uuid PRIMARY KEY,
-  tag_hash     char(66),
-  destination  char(42) NOT NULL,
-  token_in     char(42) NOT NULL,
-  amount_in    numeric(78,0) NOT NULL,
-  params       jsonb NOT NULL,
-  params_hash  char(66) NOT NULL,
-  sources      jsonb NOT NULL,
-  expires_at   timestamptz NOT NULL,
-  created_at   timestamptz NOT NULL DEFAULT now()
+  id              text PRIMARY KEY,
+  handle          text,
+  recipient       text NOT NULL,
+  payer           text NOT NULL,
+  input_mint      text NOT NULL,
+  amount_in       numeric(40,0) NOT NULL CHECK (amount_in > 0),
+  fee             numeric(40,0) NOT NULL,
+  legs            jsonb NOT NULL,        -- [{ token, mint, bps, amountIn, expectedOut, minOut, kind }]
+  value_usd_micro numeric(40,0),         -- informational, from a price feed at quote time
+  status          text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'settled', 'expired')),
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  expires_at      timestamptz NOT NULL
 );
-CREATE INDEX quotes_params_hash ON quotes (params_hash);
+CREATE INDEX quotes_pending ON quotes (expires_at) WHERE status = 'pending';
 
 CREATE TABLE receipts (
-  receipt_id   char(66) PRIMARY KEY,
-  router       char(42) NOT NULL,
-  payer        char(42) NOT NULL,
-  tag_hash     char(66) NOT NULL,
-  link_id      char(66) NOT NULL,
-  token_in     char(42) NOT NULL,
-  amount_in    numeric(78,0) NOT NULL,
-  value_usdc   numeric(78,0) NOT NULL,
-  memo_hash    char(66) NOT NULL,
-  fee_total    numeric(78,0) NOT NULL DEFAULT 0,
-  tx_hash      char(66) NOT NULL,
-  block        bigint NOT NULL,
-  block_hash   char(66) NOT NULL,
-  finalized    boolean NOT NULL DEFAULT false,
-  ts           timestamptz NOT NULL
+  signature       text PRIMARY KEY,
+  quote_id        text NOT NULL UNIQUE REFERENCES quotes(id),
+  payer           text NOT NULL,
+  recipient       text NOT NULL,
+  handle          text,
+  input_mint      text NOT NULL,
+  amount_in       numeric(40,0) NOT NULL,
+  fee             numeric(40,0) NOT NULL,
+  value_usd_micro numeric(40,0),
+  legs            jsonb NOT NULL,        -- [{ token, minOut, delivered }]
+  verified        boolean NOT NULL,      -- every leg delivered at least its minimum
+  slot            bigint NOT NULL,
+  block_time      timestamptz NOT NULL,
+  finalized       boolean NOT NULL DEFAULT false
 );
-CREATE INDEX receipts_payer_ts ON receipts (payer, ts DESC);
-CREATE INDEX receipts_tag_ts ON receipts (tag_hash, ts DESC);
-CREATE INDEX receipts_block ON receipts (block);
-
-CREATE TABLE receipt_legs (
-  receipt_id      char(66) NOT NULL REFERENCES receipts (receipt_id) ON DELETE CASCADE,
-  log_index       integer NOT NULL,
-  recipient       char(42) NOT NULL,
-  asset           char(42) NOT NULL,
-  amount          numeric(78,0) NOT NULL,
-  rung            integer NOT NULL,
-  fee_paid        numeric(78,0) NOT NULL,
-  ref_price_x18   numeric(78,0) NOT NULL,
-  intended_asset  char(42),
-  notice_reason   integer,
-  PRIMARY KEY (receipt_id, log_index)
-);
-CREATE INDEX receipt_legs_recipient ON receipt_legs (recipient);
-
-CREATE TABLE indexer_cursor (
-  contract         char(42) PRIMARY KEY,
-  last_block       bigint NOT NULL,
-  last_block_hash  char(66) NOT NULL,
-  updated_at       timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE TABLE verification_runs (
-  run_id  text NOT NULL,
-  row     text NOT NULL,
-  status  text NOT NULL,
-  raw     jsonb NOT NULL,
-  ran_at  timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (run_id, row)
-);
-
-CREATE TABLE kill_metrics (
-  day                 date PRIMARY KEY,
-  wallets_with_mix    integer NOT NULL,
-  non_default_mixes   integer NOT NULL,
-  payments            integer NOT NULL,
-  converted_usd       numeric(20,2) NOT NULL,
-  routed_usd          numeric(20,2) NOT NULL,
-  safe_settle_rate    numeric(6,4) NOT NULL
-);
+CREATE INDEX receipts_payer ON receipts (payer, slot DESC);
+CREATE INDEX receipts_recipient ON receipts (recipient, slot DESC);
+CREATE INDEX receipts_unfinalized ON receipts (slot) WHERE NOT finalized;
