@@ -22,3 +22,6 @@ coverage/
 
 # Private dev docs: never committed
 technical-docs/
+
+# Local PGlite dev database
+backend/.data/
