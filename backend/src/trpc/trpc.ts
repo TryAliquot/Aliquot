@@ -1,37 +1,43 @@
 import { initTRPC, TRPCError } from "@trpc/server";
 import type { Config } from "../config";
-import type { ChainReader } from "../chain/reader";
 import type { Db } from "../db";
-import type { RouteSource } from "../quote/plan";
 import type { RateLimiter } from "../http/rateLimit";
+import type { SwapSource } from "../solana/jupiter";
+import type { ChainClient } from "../solana/rpc";
 
 export type Ctx = {
   cfg: Config;
-  chain: ChainReader | null; // null until the contracts are deployed
   db: Db | null;
-  source: RouteSource | null;
+  chain: ChainClient;
+  swaps: SwapSource;
   limiter: RateLimiter;
   ip: string;
   now: () => number; // unix seconds
 };
 
-/** Brief §5 error codes: the tRPC `message` is the code; the tRPC code is the transport class. */
+/** The tRPC `message` is the code; the tRPC code is the transport class. */
 export const ERRORS = {
-  TAG_NOT_FOUND: "NOT_FOUND",
-  TAG_UNBOUND: "PRECONDITION_FAILED",
-  OWNER_MISMATCH: "PRECONDITION_FAILED",
-  ASSET_NOT_ELIGIBLE: "BAD_REQUEST",
-  DEPTH_BELOW_FLOOR: "PRECONDITION_FAILED",
+  HANDLE_NOT_FOUND: "NOT_FOUND",
+  HANDLE_TAKEN: "CONFLICT",
+  HANDLE_INVALID: "BAD_REQUEST",
+  BAD_SIGNATURE: "BAD_REQUEST",
+  STALE_MESSAGE: "BAD_REQUEST",
+  STALE_VERSION: "CONFLICT",
+  SELF_PAYMENT: "BAD_REQUEST",
+  ASSET_NOT_SUPPORTED: "BAD_REQUEST",
+  AMOUNT_TOO_SMALL: "BAD_REQUEST",
   NO_ROUTE: "PRECONDITION_FAILED",
-  QUOTE_EXPIRED: "PRECONDITION_FAILED",
+  TX_TOO_LARGE: "PRECONDITION_FAILED",
+  INSUFFICIENT_FUNDS: "PRECONDITION_FAILED",
+  PRICE_MOVED: "PRECONDITION_FAILED",
+  SIMULATION_FAILED: "PRECONDITION_FAILED",
   QUOTE_NOT_FOUND: "NOT_FOUND",
-  SIGNATURE_MISMATCH: "BAD_REQUEST",
+  TX_FAILED: "PRECONDITION_FAILED",
+  TX_MISMATCH: "BAD_REQUEST",
   RATE_LIMITED: "TOO_MANY_REQUESTS",
   UPSTREAM_UNAVAILABLE: "INTERNAL_SERVER_ERROR",
-  NOT_DEPLOYED: "PRECONDITION_FAILED",
-  NOTHING_SETTLES: "PRECONDITION_FAILED",
-  BAD_INPUT: "BAD_REQUEST",
   NO_DATABASE: "PRECONDITION_FAILED",
+  BAD_INPUT: "BAD_REQUEST",
 } as const;
 export type ErrorCode = keyof typeof ERRORS;
 
