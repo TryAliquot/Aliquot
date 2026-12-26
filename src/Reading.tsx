@@ -6,9 +6,9 @@ export function Reading({ guide = false }: { guide?: boolean }) {
   const sections = guide
     ? [
         ["mix", "Receive-mix"],
-        ["binding", "Tag binding"],
-        ["fallback", "Fallback order"],
-        ["integration", "Live integration"],
+        ["links", "Pay links and trust"],
+        ["atomic", "All or nothing"],
+        ["integration", "Under the hood"],
       ]
     : [
         ["question", "The question"],
@@ -30,8 +30,8 @@ export function Reading({ guide = false }: { guide?: boolean }) {
           </h1>
           <p>
             {guide
-              ? "A guide to the proposed contracts, the choices a recipient makes and the records a payer can inspect."
-              : "A worked case study of recipient-set settlement on Elysium, from the first quote to a partial fallback."}
+              ? "How a payment is built without a custom program, the choices a recipient makes and what a payer can check."
+              : "A worked case study of recipient-set settlement on Solana, from the first quote to a reverted attempt."}
           </p>
         </header>
         <div className="readingLayout">
@@ -48,80 +48,82 @@ export function Reading({ guide = false }: { guide?: boolean }) {
                 <section id="mix">
                   <h2>Receive-mix</h2>
                   <p>
-                    A wallet chooses shares that add up to 100%. The
-                    specification allows one to eight eligible legs, each with a
-                    maximum slippage setting. The proposed default mix is 100%
-                    bridged USDC. HYPE can be delivered native or wrapped. The
-                    example editor includes kHYPE so you can try a third leg.
-                    Its production eligibility depends on pool depth and price
-                    checks.
+                    A recipient picks a name and splits incoming payments
+                    between SOL, USDC and USDT, in whole percentages that add up
+                    to 100%. SOL arrives as native SOL. They also choose price
+                    protection: the most a swapped share may slip from its
+                    quote, from 0.3% to 1%. A wallet without a profile receives
+                    everything as USDC.
                   </p>
-                  <a href="/dashboard#mix">
-                    Edit an example mix <ArrowRight />
+                  <a href="/dashboard#receive">
+                    Create your pay link <ArrowRight />
                   </a>
                 </section>
-                <section id="binding">
-                  <h2>Tag binding</h2>
+                <section id="links">
+                  <h2>Pay links and trust</h2>
                   <p>
-                    A tag is a readable handle for a destination. Aliquot reads
-                    the chain’s registry and checks ownership before accepting a
-                    binding. Each quote pins the destination. A change of owner
-                    or destination requires a new check before a payment can
-                    proceed.
+                    The recipient’s wallet signs their profile: name, wallet,
+                    mix, price protection, a version number and a timestamp.
+                    Signing is free and moves no funds. Aliquot stores the
+                    signed profile; versions only go up, so an old one can’t be
+                    replayed.
                   </p>
                   <p>
-                    Wallet-address payments can use a receive-mix without a tag.
-                    Planned splits let up to five recipients share a tag, with
-                    each wallet’s mix applied to its portion.
+                    Before a payer approves, their browser checks the
+                    signature against the recipient’s wallet, confirms the quote
+                    pays that wallet that mix, and simulates the unsigned
+                    transaction to see each share reach the recipient. If
+                    anything disagrees, the pay button stays disabled.
                   </p>
-                  <a href="/dashboard#binding">
-                    Inspect the example binding <ArrowRight />
+                  <a href="/dashboard#pay">
+                    Make a payment <ArrowRight />
                   </a>
                 </section>
-                <section id="fallback">
-                  <h2>Fallback order</h2>
+                <section id="atomic">
+                  <h2>All or nothing</h2>
                   <ol>
                     <li>
-                      <b>Requested asset.</b> Deliver a matching input directly
-                      or convert inside the recipient’s limit.
+                      <b>Same token.</b> A share in the token the payer sends
+                      is a plain transfer.
                     </li>
                     <li>
-                      <b>USDC.</b> Deliver the affected portion in bridged USDC
-                      and record the reason.
+                      <b>Swap.</b> Other shares swap through Jupiter, each with
+                      a minimum output set by the recipient’s price protection.
                     </li>
                     <li>
-                      <b>Eligible input.</b> If USDC settlement also fails, an
-                      allowlisted incoming asset may pass through with a notice.
+                      <b>One transaction.</b> Every share, any one-time token
+                      account setup, and a memo naming the quote go into a single
+                      Solana transaction.
                     </li>
                     <li>
-                      <b>Revert.</b> If settlement cannot complete safely, the
-                      whole transaction rolls back. Gas may still be spent.
+                      <b>Revert.</b> If any swap would deliver less than its
+                      minimum, the whole transaction fails. Nothing arrives; the
+                      payer keeps their tokens and spends only the network fee.
                     </li>
                   </ol>
                   <p>
-                    Only successful conversions are eligible for the proposed
-                    conversion fee. The example workspace uses a disabled fee
-                    switch.
+                    Aliquot’s own fee is configurable and off by default. When
+                    on, it is taken from the payment in the same transaction and
+                    shown before approval.
                   </p>
-                  <a href="/dashboard#pay">
-                    Try a fallback scenario <ArrowRight />
-                  </a>
                 </section>
                 <section id="integration">
-                  <h2>Live integration</h2>
+                  <h2>Under the hood</h2>
                   <p>
-                    The intended chain is Elysium, chain ID 99901, with HYPE for
-                    gas. Before live use, the developer must verify deployed
-                    addresses, bytecode, tag freshness, token routes and bridge
-                    backing. The dashboard can connect MetaMask on Elysium. Its payments and receipts still use the local simulator.
+                    Aliquot deploys no Solana program. Its server assembles each
+                    payment from the System, Token, Associated Token, Memo and
+                    Compute Budget programs plus Jupiter’s swap program, then
+                    hands the unsigned transaction to the payer’s wallet. The
+                    server never holds keys or funds.
                   </p>
                   <p>
-                    The public app currently uses a local simulator. There is no
-                    live router address or direct-call transaction target
-                    published here. Cross-chain pay-in, roster payouts,
-                    sponsored gas and token utility appear on the roadmap.
+                    Receipts are recorded only after the server reads the
+                    confirmed transaction and checks the recipient’s balance
+                    changes against each share’s minimum. Each pay page also
+                    offers a Solana Pay QR code, so a phone wallet can pay
+                    without visiting the site.
                   </p>
-                  <a href="/#roadmap">
+                  <a href="/roadmap">
                     Explore the milestones <ArrowRight />
                   </a>
                 </section>
@@ -132,18 +134,18 @@ export function Reading({ guide = false }: { guide?: boolean }) {
                   <h2>Who decides what arrives?</h2>
                   <p>
                     A client holds USDC. The studio it pays wants half its
-                    income in dollars, with the rest divided between HYPE and
-                    staked HYPE. A plain transfer leaves the studio to make the
-                    swaps after the invoice clears. Aliquot proposes storing
-                    that choice against the studio wallet and applying it inside
-                    settlement.
+                    income in SOL, with the rest split between USDC and USDT. A
+                    plain transfer leaves the studio to make the swaps after the
+                    invoice clears. Aliquot stores that choice as a profile the
+                    studio’s wallet signs, and applies it inside the payment
+                    transaction itself.
                   </p>
                   <p>
-                    This is a worked example using the project’s 30 November
-                    2026 research and the three first-party product descriptions
-                    below. Dollar figures describe allocations before gas, price
-                    movement and slippage. They are illustrative, with no
-                    customer or transaction behind them.
+                    This is a worked example using the three first-party
+                    product descriptions below. Dollar figures describe
+                    allocations before network fees, price movement and
+                    slippage. They are illustrative, with no customer or
+                    transaction behind them.
                   </p>
                 </section>
                 <section id="invoice">
@@ -160,9 +162,9 @@ export function Reading({ guide = false }: { guide?: boolean }) {
                       </thead>
                       <tbody>
                         {[
-                          ["USDC", "50%", "$500", "Direct"],
-                          ["HYPE", "30%", "$300", "Conversion"],
-                          ["kHYPE", "20%", "$200", "Conditional conversion"],
+                          ["SOL", "50%", "$500", "Swap · native SOL"],
+                          ["USDC", "30%", "$300", "Direct transfer"],
+                          ["USDT", "20%", "$200", "Swap"],
                         ].map((row) => (
                           <tr key={row[0]}>
                             {row.map((c) => (
@@ -174,28 +176,21 @@ export function Reading({ guide = false }: { guide?: boolean }) {
                     </table>
                   </div>
                   <p>
-                    If both conversions fill, $500 of the invoice takes the
-                    conversion route. At the proposed 25 bps, $500 × 0.0025
-                    gives a $1.25 fee. The same-asset $500 portion carries no
-                    Aliquot fee. With the switch off, the protocol conversion
-                    fee is zero.
+                    The $300 USDC share is a transfer; $700 swaps through
+                    Jupiter. With Aliquot’s fee off, the studio pays nothing to
+                    Aliquot. The client pays Solana network fees, typically a
+                    fraction of a cent, plus about 0.002 SOL for each token
+                    account the studio doesn’t yet have (a USDT account, say).
                   </p>
                   <p>
-                    If the kHYPE leg fails the price check, the intended
-                    fallback sends its $200 value as USDC. The studio now
-                    receives $700 in USDC and a $300 HYPE allocation before
-                    fees. Under the same enabled-fee assumption, only $300
-                    converts, yielding a $0.75 fee.
+                    If the SOL swap would fall below its minimum, the whole
+                    transaction reverts: the studio receives nothing, and the
+                    client keeps its 1,000 USDC apart from the network fee.
+                    There is no partial outcome where some shares arrive and
+                    others don’t. The client simply pays again at a fresh quote.
                   </p>
-                  <p>
-                    If USDC delivery is unavailable, the proposed ladder can
-                    pass an eligible input asset through. An unresolved leg at
-                    the final rung reverts the whole transaction. A fallback
-                    receipt and a reverted attempt therefore represent different
-                    outcomes.
-                  </p>
-                  <a href="/dashboard?example=invoice#pay">
-                    Run the example in the simulator <ArrowRight />
+                  <a href="/dashboard#pay">
+                    Make a payment <ArrowRight />
                   </a>
                 </section>
                 <section id="comparison">
@@ -236,42 +231,37 @@ export function Reading({ guide = false }: { guide?: boolean }) {
                 <section id="constraints">
                   <h2>What would change the conclusion?</h2>
                   <p>
-                    <b>Liquidity.</b> The project’s dated review found kHYPE
-                    depth concentrated in one pool that lacked the price history
-                    the guard requires. The backend records launch eligibility
-                    as an open decision, D1. A good small quote does not
-                    establish capacity for a large invoice. Check depth,
-                    agreement between venues and leg caps at quote time, then
-                    measure actual fallback frequency.
+                    <b>Liquidity.</b> SOL, USDC and USDT have deep routes, but a
+                    good small quote does not establish capacity for a large
+                    invoice. Watch price impact on each share and how often
+                    payments revert on price.
                   </p>
                   <p>
-                    <b>Costs.</b> Each conversion consumes gas. Whether the
-                    workflow saves money depends on size, route, network
-                    conditions and the recipient’s alternative. A smaller number
-                    of user actions alone cannot prove savings.
+                    <b>Transaction size.</b> A Solana transaction is capped at
+                    1,232 bytes. Three-share payments fit by limiting route
+                    complexity; Aliquot reports an error rather than splitting a
+                    payment across transactions, which would break the
+                    all-or-nothing guarantee.
                   </p>
                   <p>
                     <b>Demand.</b> Track distinct recipients who set a
-                    non-default mix, the proportion of incoming value converted,
-                    repeat use and reasons for fallback. Wallets settling
-                    entirely in USDC do not test the multi-asset premise.
+                    non-default mix, the proportion of incoming value swapped
+                    and repeat use. Wallets settling entirely in USDC do not test
+                    the multi-asset premise.
                   </p>
                   <p>
-                    <b>Deployment.</b> The research memo does not establish a
-                    live Aliquot deployment or an exhaustive competitor search.
-                    The production claim requires a verified contract address,
-                    deployment block and a fresh review.
+                    <b>Trust.</b> Aliquot deploys no program, so there is no
+                    contract to audit, but the server, the transaction builder
+                    and the browser checks still need an independent review
+                    before large amounts flow through them.
                   </p>
                 </section>
                 <section id="sources">
                   <h2>Source notes</h2>
                   <p>
-                    The invoice follows the Aliquot overview, backend
-                    specification and Elysium receive-mix research supplied for
-                    this build. The liquidity observations are from that dated
-                    project research. The product comparison uses each
-                    provider’s own documentation and covers the specific flows
-                    described there.
+                    The invoice uses illustrative arithmetic. The product
+                    comparison uses each provider’s own documentation and covers
+                    the specific flows described there.
                   </p>
                   <ul>
                     <li>
