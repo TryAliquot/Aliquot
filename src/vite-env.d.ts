@@ -1,9 +1,10 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  readonly VITE_TRPC_URL?: string;
-  /** WalletConnect Cloud project id. Optional: without it only browser wallets are offered. */
-  readonly VITE_WALLETCONNECT_PROJECT_ID?: string;
+  /** Aliquot API base (no trailing slash, no /trpc). Defaults to /api/aliquot, which the dev server proxies. */
+  readonly VITE_API_URL?: string;
+  /** Solana RPC the browser uses for balances and its own pre-sign simulation. Defaults to the public mainnet RPC. */
+  readonly VITE_SOLANA_RPC_URL?: string;
 }
 
 interface ImportMeta {
