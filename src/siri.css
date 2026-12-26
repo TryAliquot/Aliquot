@@ -1,0 +1,65 @@
+/* Shared by the landing pages and the dashboard (imported from main.tsx). */
+/* ======================================================================
+   Siri-style hover: a slowly turning aurora rim with a soft glow of the same colors.
+   Both layers are rings (the button's own area is masked out), so they never cover the label or background.
+   ====================================================================== */
+@property --siri-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes siri-spin {
+  to { --siri-angle: 360deg; }
+}
+:is(.solidBtn, .smallBtn, .chip, .connectWallet, .sideAccount, .walletOption, .metalBtn, .inkBtn, .paleBtn) {
+  --siri-colors: #ff4fa3, #ff8a3d, #ffd24a, #4ee6ff, #5b7cff, #b05bff, #ff4fa3;
+  position: relative;
+}
+:is(.solidBtn, .smallBtn, .chip, .connectWallet, .sideAccount, .walletOption, .metalBtn, .inkBtn, .paleBtn)::before,
+:is(.solidBtn, .smallBtn, .chip, .connectWallet, .sideAccount, .walletOption, .metalBtn, .inkBtn, .paleBtn)::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  border-radius: inherit;
+  /* the angle must be read here, on the animated layer: it is not inherited from the button */
+  background: conic-gradient(from var(--siri-angle), var(--siri-colors));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  animation: siri-spin 2.6s linear infinite paused;
+}
+/* the rim: 1.5px of color right on the edge */
+:is(.solidBtn, .smallBtn, .chip, .connectWallet, .sideAccount, .walletOption, .metalBtn, .inkBtn, .paleBtn)::before {
+  inset: -1.5px;
+  padding: 1.5px;
+}
+/* the glow: the same colors blurred into a halo around the button */
+:is(.solidBtn, .smallBtn, .chip, .connectWallet, .sideAccount, .walletOption, .metalBtn, .inkBtn, .paleBtn)::after {
+  inset: -9px;
+  padding: 9px;
+  border-radius: calc(var(--siri-r, 10px) + 9px);
+  filter: blur(7px);
+}
+.chip::after { border-radius: 999px; }
+/* landing buttons: tighter corners, and a 2px rim of their own that the aurora ring sits just outside */
+:is(.metalBtn, .inkBtn, .paleBtn) { --siri-r: 6px; }
+:is(.metalBtn, .inkBtn, .paleBtn)::before { inset: -3px; padding: 1.5px; border-radius: 8px; }
+:is(.metalBtn, .inkBtn, .paleBtn)::after { inset: -11px; padding: 9px; }
+:is(.solidBtn, .smallBtn, .chip, .connectWallet, .sideAccount, .walletOption, .metalBtn, .inkBtn, .paleBtn):is(:hover, :focus-visible):not(:disabled)::before {
+  opacity: 1;
+  animation-play-state: running;
+}
+:is(.solidBtn, .smallBtn, .chip, .connectWallet, .sideAccount, .walletOption, .metalBtn, .inkBtn, .paleBtn):is(:hover, :focus-visible):not(:disabled)::after {
+  opacity: 0.55;
+  animation-play-state: running;
+}
+/* a lift on hover so the glow reads as light, not a border */
+.appShell :is(.solidBtn, .smallBtn, .chip, .connectWallet):hover:not(:disabled) { transform: translateY(-1px); }
+.appShell :is(.solidBtn, .smallBtn, .chip, .connectWallet):active:not(:disabled) { transform: translateY(0); }
+@media (prefers-reduced-motion: reduce) {
+  :is(.solidBtn, .smallBtn, .chip, .connectWallet, .sideAccount, .walletOption, .metalBtn, .inkBtn, .paleBtn)::before,
+  :is(.solidBtn, .smallBtn, .chip, .connectWallet, .sideAccount, .walletOption, .metalBtn, .inkBtn, .paleBtn)::after { animation: none; }
+  .appShell :is(.solidBtn, .smallBtn, .chip, .connectWallet):hover:not(:disabled) { transform: none; }
+}
