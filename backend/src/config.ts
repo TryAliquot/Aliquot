@@ -1,58 +1,44 @@
 import { z } from "zod";
-import { getAddress, isAddress, type Address } from "viem";
+import { isAddress, type Address } from "@solana/kit";
 
-const address = z
-  .string()
-  .refine((v) => isAddress(v, { strict: false }), "not an address")
-  .transform((v) => getAddress(v));
-const optionalAddress = z.preprocess((v) => (v === "" ? undefined : v), address.optional());
+const optionalWallet = z.preprocess(
+  (v) => (v === "" ? undefined : v),
+  z
+    .string()
+    .refine((v) => isAddress(v), "not a Solana address")
+    .transform((v) => v as Address)
+    .optional(),
+);
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3001),
   APP_COMMIT_SHA: z.string().default("unknown"),
   DATABASE_URL: z.string().optional(),
-  ELY_RPC_URL: z.string().url().default("https://rpc.elysium.kinetiq.xyz"),
+  SOLANA_RPC_URL: z.string().url().default("https://api.mainnet-beta.solana.com"),
+  SOLANA_CLUSTER: z.enum(["mainnet-beta", "devnet"]).default("mainnet-beta"),
+  JUPITER_API_URL: z.string().url().default("https://lite-api.jup.ag"),
+  JUPITER_API_KEY: z.string().optional(),
+  /** Public URL of this API. Used in Solana Pay links. */
+  PUBLIC_API_URL: z.string().url().default("http://127.0.0.1:3001"),
   WEB_ORIGIN: z.string().default("http://127.0.0.1:5173"),
-  QUOTE_TTL_SECONDS: z.coerce.number().int().min(5).max(120).default(10),
-  QUOTE_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(60),
-  KYBER_CLIENT_ID: z.string().default("aliquot"),
+  QUOTE_TTL_SECONDS: z.coerce.number().int().min(10).max(90).default(45),
+  QUOTE_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(30),
+  /** Protocol fee on the payment amount, taken in the input token. 0 (the default) means no fee instruction at all. */
+  FEE_BPS: z.coerce.number().int().min(0).max(100).default(0),
+  FEE_WALLET: optionalWallet,
+  /** Ceiling for the priority fee the API adds, in micro-lamports per compute unit. */
+  PRIORITY_FEE_MAX: z.coerce.number().int().min(0).max(50_000_000).default(2_000_000),
   WORKERS_ENABLED: z
     .enum(["true", "false"])
     .default("true")
     .transform((v) => v === "true"),
-  // Our contracts. Unset until the v1.0 deployment exists: the API then reports `deployed: false`.
-  ROUTER_ADDRESS: optionalAddress,
-  ALLOWLIST_ADDRESS: optionalAddress,
-  MIX_REGISTRY_ADDRESS: optionalAddress,
-  PRICE_GUARD_ADDRESS: optionalAddress,
-  TAG_BINDING_ADDRESS: optionalAddress,
-  FEE_VAULT_ADDRESS: optionalAddress,
-  DEPLOY_BLOCK: z.coerce.bigint().default(0n),
 });
 
-export type Config = z.infer<typeof schema> & { contracts: Contracts | null };
-
-export type Contracts = {
-  router: Address;
-  allowlist: Address;
-  mixRegistry: Address;
-  priceGuard: Address;
-  tagBinding: Address;
-  feeVault: Address;
-};
+export type Config = z.infer<typeof schema>;
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
-  const parsed = schema.parse(env);
-  const c = {
-    router: parsed.ROUTER_ADDRESS,
-    allowlist: parsed.ALLOWLIST_ADDRESS,
-    mixRegistry: parsed.MIX_REGISTRY_ADDRESS,
-    priceGuard: parsed.PRICE_GUARD_ADDRESS,
-    tagBinding: parsed.TAG_BINDING_ADDRESS,
-    feeVault: parsed.FEE_VAULT_ADDRESS,
-  };
-  const set = Object.values(c).filter(Boolean).length;
-  if (set !== 0 && set !== 6) throw new Error("contract addresses: set all six or none");
-  return { ...parsed, contracts: set === 6 ? (c as Contracts) : null };
+  const cfg = schema.parse(env);
+  if (cfg.FEE_BPS > 0 && !cfg.FEE_WALLET) throw new Error("FEE_BPS is set: FEE_WALLET is required");
+  return cfg;
 }
