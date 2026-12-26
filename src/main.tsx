@@ -19,9 +19,15 @@ const page =
     <Suspense fallback={null}>
       <DashboardApp />
     </Suspense>
+  ) : path === "/roadmap" ? (
+    <RoadmapPage />
+  ) : path === "/whitepaper" ? (
+    <Suspense fallback={null}>
+      <Whitepaper />
+    </Suspense>
   ) : path === "/case-study" || path === "/guide" ? (
     <Reading guide={path === "/guide"} />
-  ) : isTag(recipient) || isAddress(recipient) ? (
+  ) : (path.startsWith("/w/") && isSolAddress(recipient)) || (!path.startsWith("/w/") && isHandle(recipient)) ? (
     <Suspense fallback={null}>
       <DashboardApp initial={recipient} />
     </Suspense>
@@ -37,12 +43,18 @@ if (import.meta.env.DEV) document.title = "LIVE preview";
 else
   document.title =
     path === "/dashboard"
-      ? "Settlement workspace · Aliquot"
+      ? "Workspace · Aliquot"
       : path === "/case-study"
         ? "A $1,000 invoice · Aliquot"
         : path === "/guide"
           ? "Protocol guide · Aliquot"
-          : "Aliquot · Receive-mix payments";
+          : path === "/roadmap"
+            ? "Roadmap · Aliquot"
+            : path === "/whitepaper"
+              ? "Whitepaper · Aliquot"
+          : path.startsWith("/w/") || isHandle(recipient)
+            ? `Pay ${path.startsWith("/w/") ? recipient.slice(0, 4) + "…" : recipient} · Aliquot`
+            : "Aliquot · Receive-mix payments on Solana";
 createRoot(document.getElementById("root")!).render(page);
 if (location.hash && path !== "/dashboard")
   requestAnimationFrame(() =>
