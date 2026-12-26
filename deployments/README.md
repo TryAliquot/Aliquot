@@ -1,19 +1,27 @@
 # Deployments
 
-**Aliquot is not deployed on any chain.** There are no official Aliquot contract addresses. Any address presented
-as an Aliquot deployment before this file lists it is not ours.
+**Aliquot deploys no Solana program**, so there are no Aliquot program addresses. Any program presented as Aliquot's
+is not ours. Payments use these existing programs only:
 
-When a deployment happens, this file will list for each contract: chain id, address, deploy transaction, block,
-the git tag and commit it was built from, the compiler settings, source verification links, and the governor Safe
-(owners, threshold) and timelock delay read back from the chain. The backend's `/health` reports the commit it runs,
-so a live instance can be matched to the same tag.
+| Program | Address |
+|---|---|
+| System | `11111111111111111111111111111111` |
+| SPL Token | `TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA` |
+| Associated Token Account | `ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL` |
+| SPL Memo | `MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr` |
+| Compute Budget | `ComputeBudget111111111111111111111111111111` |
+| Jupiter Aggregator v6 | `JUP6LkbZbjS1jKKwapdHNy74zcZ3tQVkTPi4Vq8JAaV4` |
 
-Deployment gates still open (from the internal backend brief):
+Mix tokens: SOL (native; wSOL `So11111111111111111111111111111111111111112` inside swaps), USDC
+`EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, USDT `Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB`.
 
-- Proposed parameters in `contracts/script/Config.sol` (delay, TWAP window, agreement band, leg gas budget, kHYPE
-  ratio bounds, minimum TWAP liquidity) are reviewed and fixed.
-- An independent audit of the contracts.
-- The governor Safe exists on Elysium and `script/Deploy.s.sol` is run from a hardware wallet.
+**Hosted services:** none yet. When the web app and API go live, this file will list their URLs and the git tag and
+commit each runs; the API's `/health` reports its commit so the two can be matched.
 
-Chain facts the contracts depend on (token decimals, registries, pools, Permit2) were read over the public RPC; the
-output is in [`../docs/verification/`](../docs/verification/).
+Launch gates still open:
+
+- End-to-end payments on mainnet with small amounts, every mix shape, from at least two wallets.
+- An independent review of the transaction builder, the receipt verifier and the browser checks.
+- A dedicated RPC provider and a Jupiter API key for production volumes.
+
+The Elysium contracts of v0.1.0 were never deployed; they remain on `main` under the `v0.1.0` tag.
