@@ -1,0 +1,332 @@
+/* /roadmap and /whitepaper */
+
+/* ---------------- roadmap ---------------- */
+.roadPage { padding: 110px var(--gutter) 90px; font-synthesis: weight; }
+.roadHero { display: grid; gap: 18px; max-width: 900px; }
+.roadHero h1 { font-size: clamp(40px, 6vw, 72px); line-height: 1.02; letter-spacing: -0.045em; margin: 6px 0 0; font-weight: 500; }
+.roadHero h1 em { color: #8b867f; font-style: normal; }
+.roadHero > p { font-size: 19px; color: var(--muted); max-width: 640px; }
+.roadMeter {
+  margin-top: 18px;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fff, #f7f6f4);
+  box-shadow: 0 1px 2px #1a161208, 0 18px 40px -26px #1a161240;
+}
+.roadMeterHead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+.roadMeterHead b { font-size: 34px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.roadMeterHead b small { font-size: 18px; color: #9a958e; font-weight: 500; }
+.roadMeterHead span { color: var(--muted); font-size: 14px; }
+.roadMeterHead strong { margin-left: auto; font: 600 13px var(--mono); letter-spacing: 0.06em; }
+.roadMeterBar { display: flex; gap: 6px; height: 12px; }
+.roadMeterBar > i { position: relative; border-radius: 999px; background: #ebe9e5; overflow: visible; }
+.roadMeterBar > i > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #14110f, #4a4540);
+  animation: roadGrow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.roadMeterBar > i.building > span { background: linear-gradient(90deg, #ff4fa3, #ff8a3d, #ffd24a, #4ee6ff, #5b7cff, #b05bff); background-size: 200% 100%; animation: roadGrow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both, roadFlow 3s linear infinite; }
+.roadMeterBar > i > span { position: relative; }
+.roadMeterBar > i > span > em { position: absolute; right: -4px; top: 50%; width: 8px; height: 8px; border-radius: 50%; translate: 0 -50%; background: #ff4fa3; box-shadow: 0 0 0 4px #ff4fa333; animation: roadPulse 1.8s ease-in-out infinite; }
+@keyframes roadGrow { from { width: 0; } }
+@keyframes roadFlow { to { background-position: 200% 0; } }
+@keyframes roadPulse { 50% { box-shadow: 0 0 0 9px #ff4fa300; } }
+
+.roadTrackWrap { margin-top: 70px; overflow-x: auto; padding: 6px 2px 14px; scrollbar-width: thin; }
+.roadTrack {
+  --fill: 0%;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(180px, 1fr));
+  gap: 14px;
+  min-width: 940px;
+}
+.roadTrack::before,
+.roadTrack::after {
+  content: "";
+  position: absolute;
+  left: calc(10% - 7px);
+  right: calc(10% - 7px);
+  top: 37px;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, #d8d5cf 0 6px, transparent 6px 12px);
+}
+.roadTrack::after {
+  right: auto;
+  width: calc((80% + 14px) * var(--fill) / 100);
+  background: linear-gradient(90deg, #14110f, #14110f 70%, #ff4fa3);
+  animation: roadGrow 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.roadNode {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+  padding: 16px 12px 18px;
+  border: 1px solid transparent;
+  border-radius: 18px;
+  background: none;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+.roadNode:hover { background: #ffffffb3; border-color: var(--line); transform: translateY(-2px); }
+.roadNode[aria-selected="true"] { background: #fff; border-color: #d8d5cf; box-shadow: 0 1px 2px #1a161208, 0 16px 34px -20px #1a161259; }
+.roadNode:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.roadDot {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid #d8d5cf;
+  background: #fafafa;
+  color: #8f8a83;
+  transition: transform 0.25s;
+}
+.roadNode[aria-selected="true"] .roadDot { transform: scale(1.08); }
+.roadNode.shipped .roadDot { background: var(--ink); border-color: var(--ink); color: #fff; }
+.roadNode.building .roadDot {
+  border-color: transparent;
+  color: var(--ink);
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    conic-gradient(from var(--siri-angle, 0deg), #ff4fa3, #ff8a3d, #ffd24a, #4ee6ff, #5b7cff, #b05bff, #ff4fa3) border-box;
+  animation: siri-spin 3s linear infinite;
+  box-shadow: 0 0 18px -2px #b05bff66;
+}
+.roadNode small { font: 10px var(--mono); letter-spacing: 0.12em; color: #8f8a83; }
+.roadNode b { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; }
+.roadPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #fff;
+  font-size: 11px;
+  color: #6b665f;
+}
+.roadNode.shipped .roadPill,
+.roadPill.shipped { background: #14110f; border-color: #14110f; color: #fff; }
+.roadNode.building .roadPill,
+.roadPill.building { border-color: #f3c6dd; background: #fff4fa; color: #a3245f; }
+.roadPill.big { font-size: 12px; padding: 5px 11px; }
+
+.roadPanel {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 28px;
+  margin-top: 26px;
+  padding: clamp(22px, 3.5vw, 42px);
+  border: 1px solid #dcd9d3;
+  border-radius: 24px;
+  background:
+    radial-gradient(90% 120% at 100% 0%, #f3efff 0%, transparent 55%),
+    radial-gradient(70% 90% at 0% 100%, #eafcf6 0%, transparent 60%),
+    #fff;
+  box-shadow: 0 1px 2px #1a161208, 0 30px 60px -36px #1a161259;
+  animation: roadPanelIn 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes roadPanelIn { from { opacity: 0; transform: translateY(10px); } }
+.roadPanelMain { display: grid; align-content: start; gap: 14px; }
+.roadPanelMain h2 { font-size: clamp(28px, 3.4vw, 40px); letter-spacing: -0.035em; line-height: 1.08; font-weight: 600; margin: 4px 0 0; }
+.roadPanelMain h2 span { display: block; font: 12px var(--mono); letter-spacing: 0.12em; color: #8f8a83; text-transform: uppercase; margin-bottom: 8px; font-weight: 400; }
+.roadIntro { font-size: 18px; color: var(--ink) !important; font-weight: 500; }
+.roadPanelMain p { color: #5d5953; line-height: 1.6; }
+.roadGate {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f6f5f2;
+  border: 1px dashed #d3cfc8;
+  font-size: 13px;
+  color: #4a4641;
+}
+.roadGate svg { flex-shrink: 0; margin-top: 2px; }
+.roadPanelNav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.roadPanelNav .smallBtn,
+.roadPanelNav .inkBtn { min-height: 40px; height: 40px; border-radius: 10px; font-size: 13px; font-weight: 600; }
+.roadPanelNav .inkBtn { color: #fff; }
+.roadPanelNav .smallBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.roadChecklist {
+  position: relative;
+  padding: 20px;
+  border-radius: 18px;
+  background: #ffffffd9;
+  border: 1px solid var(--line);
+  align-self: start;
+}
+.roadChecklistHead { display: flex; justify-content: space-between; align-items: baseline; padding-right: 62px; margin-bottom: 12px; }
+.roadChecklistHead b { font-size: 15px; font-weight: 600; }
+.roadChecklistHead span { font: 12px var(--mono); color: #8f8a83; }
+.roadRing {
+  --p: 0;
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: conic-gradient(#14110f calc(var(--p) * 1%), #ebe9e5 0);
+  -webkit-mask: radial-gradient(circle, transparent 15px, #000 16px);
+  mask: radial-gradient(circle, transparent 15px, #000 16px);
+}
+.roadChecklist ul { list-style: none; padding: 0; margin: 0; display: grid; }
+.roadChecklist li {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: 10px;
+  padding: 11px 2px;
+  border-top: 1px solid #efedea;
+  font-size: 14px;
+  color: #6b665f;
+  animation: roadItemIn 0.35s ease both;
+}
+.roadChecklist li svg { margin-top: 2px; color: #c2bdb6; }
+.roadChecklist li.done { color: var(--ink); }
+.roadChecklist li.done svg { color: #fff; background: #2f7a55; border-radius: 50%; padding: 2px; }
+@keyframes roadItemIn { from { opacity: 0; transform: translateX(8px); } }
+
+.roadBoard { margin-top: 90px; }
+.roadBoardHead { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+.roadBoardHead h2 { font-size: 32px; letter-spacing: -0.03em; font-weight: 600; margin: 0; }
+.roadFilter { background: #f1f0ee; border: 1px solid #e7e5e2; padding: 4px; border-radius: 12px; display: inline-flex; gap: 2px; }
+.roadFilter button { height: 32px; padding: 0 14px; border-radius: 8px; font-size: 13px; color: #6a655f; background: none; border: 0; cursor: pointer; }
+.roadFilter [aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px #dcd9d3, 0 1px 3px #1c181322; }
+.roadCards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.roadCard {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-height: 112px;
+  padding: 16px 44px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  animation: roadPanelIn 0.3s ease both;
+  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+}
+.roadCard:hover { transform: translateY(-3px); border-color: #d3cfc8; box-shadow: 0 16px 30px -20px #1a161259; }
+.roadCard small { font: 10px var(--mono); letter-spacing: 0.08em; color: #8f8a83; text-transform: uppercase; }
+.roadCard span { font-size: 14px; line-height: 1.4; color: var(--ink); }
+.roadCard em { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px dashed #cfcac3; color: #a19c95; }
+.roadCard.done em { border: 0; background: #2f7a55; color: #fff; }
+
+@media (max-width: 809px) {
+  .roadPage { padding: 80px var(--gutter) 60px; }
+  .roadPanel { grid-template-columns: 1fr; }
+  .roadTrackWrap { margin-top: 44px; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .roadNode.building .roadDot,
+  .roadMeterBar > i.building > span { animation: none; }
+}
+
+/* ---------------- whitepaper ---------------- */
+.wpProgress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 60;
+  transform-origin: left;
+  background: linear-gradient(90deg, #ff4fa3, #ff8a3d, #ffd24a, #4ee6ff, #5b7cff, #b05bff);
+}
+.wpPage { font-synthesis: weight; }
+.wpPage header h1 { letter-spacing: -0.04em; line-height: 1.05; }
+.wpActions { margin-top: 26px; display: flex; gap: 14px; align-items: center; }
+.wpActions .smallBtn { height: 38px; padding: 0 14px; border-radius: 10px; font-weight: 600; background: #fff; border: 1px solid #dcd9d3; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.wpPage .readingLayout aside { gap: 2px; border-left: 1px solid var(--line); padding-left: 2px; }
+.wpTocLabel { font: 10px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: #8f8a83; padding: 0 14px 10px; }
+.wpPage .readingLayout aside a {
+  position: relative;
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: #77726b;
+  transition: color 0.15s, background 0.15s;
+}
+.wpPage .readingLayout aside a:hover { color: var(--ink); background: #f4f3f1; }
+.wpPage .readingLayout aside a[aria-current="location"] { color: var(--ink); font-weight: 600; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.wpPage .readingLayout aside a[aria-current="location"]::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 3px;
+  background: linear-gradient(#ff4fa3, #5b7cff);
+}
+.wpPage article h2 { font-weight: 600; letter-spacing: -0.03em; }
+.wpPage article code { font: 0.88em var(--mono); background: #f1f0ee; padding: 1px 6px; border-radius: 5px; }
+.wpPage article ol,
+.wpPage article ul { padding-left: 20px; }
+.wpPage article li b { color: var(--ink); }
+.wpCode { position: relative; margin: 18px 0; border-radius: 14px; background: #14110f; color: #eceae6; overflow: hidden; }
+.wpCode pre { margin: 0; padding: 20px 22px; overflow-x: auto; font: 13px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.wpCode .smallBtn { position: absolute; top: 10px; right: 10px; height: 30px; padding: 0 10px; border-radius: 8px; font-size: 12px; color: #fff; background: #ffffff14; border: 1px solid #ffffff26; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.wpCalc { margin: 22px 0 8px; padding: 22px; border: 1px solid #dcd9d3; border-radius: 18px; background: linear-gradient(180deg, #fff, #f8f7f5); }
+.wpCalcControls { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; align-items: end; }
+.wpCalcControls label { display: grid; gap: 7px; font-size: 13px; font-weight: 600; color: #2d2a27; }
+.wpCalcControls input,
+.wpCalcControls select { height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #dcd9d3; background: #fff; font: inherit; font-size: 14px; font-weight: 400; min-width: 0; }
+.wpCalcAmount { display: grid; grid-template-columns: 1fr 96px; gap: 8px; }
+.wpCalcAmount input { font-variant-numeric: tabular-nums; }
+.wpCalcFee { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; font-weight: 600; }
+.wpCalcFee .segmented { display: inline-flex; gap: 2px; padding: 4px; border-radius: 11px; background: #f1f0ee; border: 1px solid #e7e5e2; }
+.wpCalcFee .segmented button { height: 30px; padding: 0 12px; border-radius: 7px; font-size: 12px; font-weight: 500; color: #6a655f; background: none; border: 0; cursor: pointer; }
+.wpCalcFee .segmented [aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px #dcd9d3; }
+.wpCalcTable,
+.wpTable table { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 13px; }
+.wpCalcTable th,
+.wpTable th { text-align: left; font: 10px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: #8f8a83; padding: 8px 10px; border-bottom: 1px solid #14110f; }
+.wpCalcTable td,
+.wpTable td { padding: 11px 10px; border-bottom: 1px solid #ebe9e5; color: #4a4641; vertical-align: top; }
+.wpCalcTable td:nth-child(3),
+.wpCalcTable td:nth-child(4) { font: 13px var(--mono); text-align: right; white-space: nowrap; color: var(--ink); }
+.wpCalcTable th:nth-child(3),
+.wpCalcTable th:nth-child(4) { text-align: right; }
+.wpCalcTable tr.muted td { color: #8f8a83; }
+.wpCalcTable tr.sumRow td { border-top: 1px solid #14110f; border-bottom: 0; font-weight: 600; color: var(--ink); }
+.wpCalcEmpty { color: #b3402f !important; }
+.wpCaption { font-size: 13px !important; color: #7a756e !important; margin-top: 14px !important; }
+.wpTable { overflow-x: auto; margin: 18px 0; }
+.wpTable td:first-child { font-weight: 600; color: var(--ink); width: 38%; }
+.wpRefs a { font-size: 15px; }
+@media (max-width: 809px) {
+  .wpCalcControls { grid-template-columns: 1fr; }
+  .wpCalcTable td:nth-child(2),
+  .wpCalcTable th:nth-child(2) { display: none; }
+  .wpPage .readingLayout aside { border-left: 0; }
+}
+@media print {
+  .topnav, .siteFooter, .wpProgress, .wpActions, .readingLayout aside, .wpCode .smallBtn { display: none !important; }
+  .readingLayout { display: block !important; margin-top: 24px !important; }
+  .reading { padding: 0 !important; }
+  .wpCode { background: #f4f3f1; color: #14110f; }
+}
+.roadMore { margin-top: 22px; display: inline-flex; }
+.roadHero > .label,
+.roadPanelMain > .roadPill { justify-self: start; }
+.wpPage .readingLayout > * { min-width: 0; }
+@media (max-width: 420px) {
+  .wpCalc { padding: 14px; }
+  .wpCalcFee .segmented button { padding: 0 9px; }
+  .wpCalcTable td, .wpCalcTable th { padding: 9px 6px; }
+  .wpCalcTable td:nth-child(3), .wpCalcTable th:nth-child(3) { display: none; }
+}
