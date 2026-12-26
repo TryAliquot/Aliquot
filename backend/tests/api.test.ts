@@ -1,35 +1,32 @@
-import { beforeEach, describe, expect, test } from "bun:test";
-import { decodeFunctionData, getAddress } from "viem";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import type { Server } from "node:http";
 import { appRouter } from "../src/trpc/router";
 import { loadConfig } from "../src/config";
+import { createApp } from "../src/http/app";
 import { rateLimiter } from "../src/http/rateLimit";
-import { tagRouterAbi } from "../src/chain/abi.generated";
-import { paramsHash } from "../src/chain/typed";
-import { parseTag } from "../src/tags";
-import { NATIVE } from "../src/chain/elysium";
+import { memoFor } from "../src/solana/build";
+import { MIX_TOKENS, WSOL_MINT } from "../src/solana/tokens";
+import { watchOnce, GRACE_SECONDS } from "../src/workers/watcher";
 import type { Ctx } from "../src/trpc/trpc";
 import type { Db } from "../src/db";
-import type { Leg } from "../src/chain/reader";
-import { ALICE, CONTRACTS, FairSource, FakeChain, KNTQ, PAYER, USDC, WHYPE } from "./helpers/fakeChain";
+import { decodeTx, FakeChain, FakeSwaps, parsedTx, testWallet } from "./helpers/fakes";
 import { testDb } from "./helpers/pglite";
 
-let chain: FakeChain;
-let db: Db;
-let now = 1_765_000_000;
+const alice = testWallet(21); // recipient
+const bob = testWallet(22); // payer
+const mallory = testWallet(23);
+const SIG = "5".repeat(88);
 
-function caller(over: Partial<Ctx> = {}) {
-  const ctx: Ctx = {
-    cfg: loadConfig({ NODE_ENV: "test", APP_COMMIT_SHA: "abc123" }),
-    chain,
-    db,
-    source: new FairSource(chain),
-    limiter: rateLimiter(60, () => now * 1000),
-    ip: "203.0.113.7",
-    now: () => now,
-    ...over,
-  };
-  return appRouter.createCaller(ctx);
+let chain: FakeChain;
+let swaps: FakeSwaps;
+let db: Db;
+let now: number;
+
+const cfg = (env: Record<string, string> = {}) => loadConfig({ NODE_ENV: "test", APP_COMMIT_SHA: "abc123", ...env });
+function ctx(over: Partial<Ctx> = {}): Ctx {
+  return { cfg: cfg(), chain, swaps, db, limiter: rateLimiter(1_000, () => now * 1000), ip: "203.0.113.7", now: () => now, ...over };
 }
+const caller = (over: Partial<Ctx> = {}) => appRouter.createCaller(ctx(over));
 
 async function code(p: Promise<unknown>): Promise<string> {
   try {
