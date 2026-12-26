@@ -247,7 +247,7 @@ function FeatureArt({ i }: { i: number }) {
               </span>
             </div>
             <div>
-              {["USDC", "HYPE", "kHYPE"].map((t, j) => (
+              {["SOL", "USDC", "USDT"].map((t, j) => (
                 <div className="miniLeg" key={t}>
                   <i className={"tone" + j} />
                   {t}
@@ -314,7 +314,7 @@ function Capabilities() {
     <section id="product" className="frame section">
       <Label>Capabilities</Label>
       <h2>
-        Four parts of a payment, <em>from the tag to the last token.</em>
+        Four parts of a payment, <em>from the link to the last token.</em>
       </h2>
       <div className="featureGrid">
         <nav aria-label="Capabilities">
