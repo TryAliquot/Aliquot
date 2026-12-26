@@ -480,6 +480,9 @@ function Roadmap() {
           <small>{phases[open].gate}</small>
         </div>
       )}
+      <a className="plainCta roadMore" href="/roadmap">
+        Open the full roadmap <ArrowRight size={13} />
+      </a>
     </section>
   );
 }
