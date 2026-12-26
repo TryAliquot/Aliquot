@@ -1,11 +1,14 @@
 import { Dashboard } from "./Dashboard";
-import { WalletProviders } from "./wallet";
+import { WalletProvider } from "./wallet";
+import { Toaster } from "./toast";
+import "./live.css";
 
-/** The dashboard with wallet providers. Loaded on demand so the landing pages do not ship wagmi and RainbowKit. */
+/** The app with the Solana wallet provider. Loaded on demand so the landing pages ship no wallet code. */
 export default function DashboardApp({ initial }: { initial?: string }) {
   return (
-    <WalletProviders>
+    <WalletProvider>
       <Dashboard initial={initial} />
-    </WalletProviders>
+      <Toaster />
+    </WalletProvider>
   );
 }
