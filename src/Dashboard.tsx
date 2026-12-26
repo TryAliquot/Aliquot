@@ -1,81 +1,53 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  Activity,
-  ArrowDownLeft,
-  ArrowLeft,
-  ArrowRight,
-  BookOpen,
-  ChartNoAxesCombined,
-  Layers3,
-  LayoutDashboard,
-  Menu,
-  Plus,
-  ReceiptText,
-  ShieldCheck,
-  SlidersHorizontal,
-  Tag,
-  Wallet,
-  X,
-} from "lucide-react";
-import { WalletConnect } from "./wallet";
+import { Activity, ArrowLeft, ArrowUpRight, BookOpen, LayoutDashboard, Link2, Menu, ReceiptText, Wallet, X } from "lucide-react";
+import { WalletButton, useWallet } from "./wallet";
 import { Network } from "./Network";
-import { Glass } from "./Glass";
-import { ActivityChart, ReceiptDetail, ReceiptTable } from "./Activity";
-import { BindForm, MixForm, PayForm, Save } from "./Forms";
-import {
-  loadWorkspace,
-  money,
-  Receipt,
-  short,
-  storeKey,
-  wallet,
-} from "./model";
-import { TokenLabel } from "./TokenLogo";
-import { Brand, Status } from "./ui";
+import { OverviewView, ReceiptsView } from "./Activity";
+import { GetPaidView } from "./GetPaid";
+import { PayView } from "./Pay";
+import { short } from "./solana";
+import { Brand } from "./ui";
+
 const nav = [
   { id: "overview", name: "Overview", icon: LayoutDashboard },
-  { id: "receipts", name: "Receipts", icon: ReceiptText },
-  { id: "mix", name: "Receive-mix", icon: SlidersHorizontal },
-  { id: "binding", name: "Tag binding", icon: Tag },
-  { id: "pay", name: "Simulate payment", icon: ArrowDownLeft },
-  { id: "network", name: "Network health", icon: Activity },
+  { id: "receive", name: "Get paid", icon: Link2 },
+  { id: "pay", name: "Pay", icon: ArrowUpRight },
+  { id: "receipts", name: "Payments", icon: ReceiptText },
+  { id: "network", name: "Network", icon: Activity },
 ];
+const intro: Record<string, string> = {
+  overview: "Payments you’ve received and your receive-mix.",
+  receive: "Your pay link and how you want to be paid.",
+  pay: "Pay anyone by name or address. They receive their own mix.",
+  receipts: "Every payment you’ve sent or received, checked on-chain.",
+  network: "Service and network status.",
+};
+
 export function Dashboard({ initial }: { initial?: string }) {
+  const w = useWallet();
   const menuButton = useRef<HTMLButtonElement>(null);
   const closeMenuButton = useRef<HTMLButtonElement>(null);
-  const [paymentDraft, setPaymentDraft] = useState(0);
-  const getView = () =>
-    initial ? "pay" : location.hash.slice(1) || "overview";
-  const [view, setView] = useState(getView),
-    [menu, setMenu] = useState(false),
-    [state, setState] = useState(loadWorkspace),
-    [days, setDays] = useState(90),
-    [selected, pick] = useState<Receipt | null>(null),
-    [error, setError] = useState("");
+  const getView = () => (initial ? "pay" : location.hash.slice(1) || "overview");
+  const [view, setView] = useState(getView);
+  const [menu, setMenu] = useState(false);
+  const [payKey, setPayKey] = useState(0);
+
   useEffect(() => {
     const route = () => {
       setView(getView());
       setMenu(false);
-      pick(null);
       window.scrollTo(0, 0);
     };
-    const sync = (e: StorageEvent) => {
-      if (e.key === storeKey || e.key === null) setState(loadWorkspace());
-    };
     window.addEventListener("hashchange", route);
-    window.addEventListener("storage", sync);
-    return () => {
-      window.removeEventListener("hashchange", route);
-      window.removeEventListener("storage", sync);
-    };
+    return () => window.removeEventListener("hashchange", route);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial]);
+
   useEffect(() => {
     if (!menu) return;
     const narrow = matchMedia("(max-width: 809px)");
     const close = () => setMenu(false);
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
+    const escape = (e: KeyboardEvent) => e.key === "Escape" && close();
     closeMenuButton.current?.focus();
     document.addEventListener("keydown", escape);
     narrow.addEventListener("change", close);
@@ -85,73 +57,13 @@ export function Dashboard({ initial }: { initial?: string }) {
       menuButton.current?.focus();
     };
   }, [menu]);
-  const save: Save = (fn) => {
-    try {
-      const current = loadWorkspace();
-      const next = fn(current);
-      if (!next) {
-        setState(current);
-        return false;
-      }
-      localStorage.setItem(storeKey, JSON.stringify(next));
-      setState(next);
-      setError("");
-      return true;
-    } catch {
-      setError(
-        "Your browser could not save the change. Enable local storage or free up space, then retry.",
-      );
-      return false;
-    }
+
+  const go = (id: string) => {
+    if (initial) location.href = `/dashboard#${id}`;
+    else location.hash = id;
   };
-  const since = new Date();
-  since.setHours(0, 0, 0, 0);
-  since.setDate(since.getDate() - days + 1);
-  const incoming = state.receipts.filter(
-    (r) => r.destination.toLowerCase() === wallet,
-  );
-  const recent = incoming.filter((r) => r.date >= +since),
-    settled = recent.filter((r) => r.outcome !== "Reverted"),
-    total = settled.reduce((s, r) => s + r.cents, 0);
-  const fallback = settled.filter((r) => r.outcome !== "As requested").length;
-  const kpis = [
-    {
-      label: "Received volume",
-      value: money(total),
-      desc: "Settled in this period",
-      icon: ChartNoAxesCombined,
-      tag: days + "D",
-    },
-    {
-      label: "Payments received",
-      value: String(settled.length).padStart(2, "0"),
-      desc: "Completed sample receipts",
-      icon: ReceiptText,
-      tag: "SETTLED",
-    },
-    {
-      label: "Receive-mix",
-      value: state.mix.map((l) => l.bps / 100).join(" / "),
-      desc: (
-        <span className="kpiTokens">
-          {state.mix.map((l) => (
-            <TokenLabel key={l.asset} token={l.asset} />
-          ))}
-        </span>
-      ),
-      icon: Layers3,
-      tag: "%",
-    },
-    {
-      label: "Safe-settle rate",
-      value:
-        (settled.length ? (100 * fallback) / settled.length : 0).toFixed(1) +
-        "%",
-      desc: "Payments with a fallback leg",
-      icon: ShieldCheck,
-      tag: "GUARD",
-    },
-  ];
+  const title = initial ? "Pay" : (nav.find((n) => n.id === view)?.name ?? "Overview");
+
   return (
     <div className="appShell">
       <a
