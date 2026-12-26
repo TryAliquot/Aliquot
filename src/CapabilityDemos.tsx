@@ -32,10 +32,10 @@ function GuardDemo() {
         </svg>
         <div className="flowNode source">
           <small>Input share</small>
-          <b>$200 USDC</b>
+          <b>$500 USDC</b>
         </div>
         <div className="flowNode gate">
-          <small>Price guard</small>
+          <small>Swap minimum</small>
           <b>Check quote</b>
         </div>
         <button
@@ -46,9 +46,9 @@ function GuardDemo() {
           onClick={() => setOutside(false)}
         >
           <em>Within limit</em>
-          <small>Convert</small>
-          <b>Fill kHYPE</b>
-          {!outside && <span className="amountChip">$200</span>}
+          <small>Swap</small>
+          <b>Deliver SOL</b>
+          {!outside && <span className="amountChip">$500</span>}
         </button>
         <button
           type="button"
@@ -58,20 +58,20 @@ function GuardDemo() {
           onClick={() => setOutside(true)}
         >
           <em>Outside limit</em>
-          <small>Fallback</small>
-          <b>Keep USDC</b>
-          {outside && <span className="amountChip">$200</span>}
+          <small>Revert</small>
+          <b>Payer keeps all</b>
+          {outside && <span className="amountChip">$1,000</span>}
         </button>
         <div className="flowNode result">
-          <small>Receipt</small>
-          <b>{outside ? "USDC" : "kHYPE"}</b>
+          <small>Result</small>
+          <b>{outside ? "Nothing moved" : "All shares"}</b>
         </div>
       </div>
       <div className="demoReadout">
         <span role="status">
           {outside
-            ? "$200 stays in USDC. The receipt records the fallback."
-            : "The $200 share converts to kHYPE at the example quote."}
+            ? "The SOL swap would miss its minimum, so the whole payment reverts. No share arrives half-done."
+            : "The $500 share swaps to native SOL, in the same transaction as every other share."}
         </span>
         <button
           aria-label={paused ? "Play route animation" : "Pause route animation"}
@@ -85,12 +85,12 @@ function GuardDemo() {
 }
 
 const bindingArtwork = [
-  ["tag", "Payment tag"],
-  ["registry", "Tag registry"],
-  ["owner", "Current owner"],
-  ["wallet", "Bound wallet"],
-  ["pin", "Pinned address"],
-  ["review", "Payer review"],
+  ["tag", "Pay link"],
+  ["registry", "Signed profile"],
+  ["owner", "Wallet signature"],
+  ["wallet", "Recipient wallet"],
+  ["pin", "Browser simulation"],
+  ["review", "Payer approval"],
 ] as const;
 
 function BindingDemo() {
@@ -100,7 +100,7 @@ function BindingDemo() {
       <div
         className="bindingScene"
         role="img"
-        aria-label="Aliquot looks up the payment tag, checks its current owner and bound wallet, and pins the address for the payer to review."
+        aria-label="The payer’s browser loads the pay link’s signed profile, verifies the wallet signature, and simulates the payment before the payer approves."
       >
         <div className="bindingRail" aria-hidden="true">
           {[0, 1, 2].map((copy) => (
@@ -122,11 +122,11 @@ function BindingDemo() {
       </div>
       <div className="bindingCaption">
         <span>
-          studio.ely <span aria-hidden="true">→</span> 0x0000…a11ce
+          @studio <span aria-hidden="true">→</span> 5tud…a11c
         </span>
         <button
           aria-label={
-            paused ? "Play tag lookup animation" : "Pause tag lookup animation"
+            paused ? "Play pay link animation" : "Pause pay link animation"
           }
           onClick={() => setPaused(!paused)}
         >
@@ -142,7 +142,7 @@ export function CapabilityDemo({ binding }: { binding: boolean }) {
     <div className="demoMount">
       <div className="demoWindow">
         <div className="demoHeader">
-          <b>{binding ? "Tag binding" : "Price guard"}</b>
+          <b>{binding ? "Pay links" : "Price protection"}</b>
           <span>
             <i />
             Example
@@ -153,9 +153,9 @@ export function CapabilityDemo({ binding }: { binding: boolean }) {
         </div>
         <a
           className="demoLink"
-          href={binding ? "/dashboard#binding" : "/dashboard#pay"}
+          href={binding ? "/dashboard#receive" : "/dashboard#pay"}
         >
-          {binding ? "Open tag binding" : "Try a payment"}
+          {binding ? "Create a pay link" : "Make a payment"}
           <ArrowUpRight size={13} />
         </a>
       </div>
